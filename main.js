@@ -261,11 +261,11 @@ function isOwnWindowSource(source, win) {
   return getWindowHandleFromSourceId(source.id) === getOwnWindowHandle(win);
 }
 
-function getCaptureSize() {
-  const displays = screen.getAllDisplays();
+function getCaptureSize(display = null) {
+  const displays = display ? [display] : screen.getAllDisplays();
   return {
-    width: Math.max(...displays.map(display => Math.round(display.bounds.width * display.scaleFactor))),
-    height: Math.max(...displays.map(display => Math.round(display.bounds.height * display.scaleFactor)))
+    width: Math.round(Math.max(...displays.map(item => item.bounds.width * item.scaleFactor))),
+    height: Math.round(Math.max(...displays.map(item => item.bounds.height * item.scaleFactor)))
   };
 }
 
@@ -330,9 +330,9 @@ ipcMain.handle('capture:screen', async event => {
     await new Promise(resolve => setTimeout(resolve, 150));
     const sources = await desktopCapturer.getSources({
       types: ['screen'],
-      thumbnailSize: getCaptureSize()
+      thumbnailSize: getCaptureSize(display)
     });
-    const source = sources.find(item => item.display_id === String(display.id)) || sources[0];
+    const source = sources.find(item => item.display_id === String(display.id));
     if (!source || source.thumbnail.isEmpty()) {
       throw new Error('無法擷取目前螢幕，請重試。');
     }
@@ -345,7 +345,7 @@ ipcMain.handle('capture:screen', async event => {
 ipcMain.handle('capture:list-windows', async () => {
   const sources = await desktopCapturer.getSources({
     types: ['window'],
-    thumbnailSize: { width: 320, height: 180 },
+    thumbnailSize: { width: 640, height: 360 },
     fetchWindowIcons: true
   });
   return sources

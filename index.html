@@ -330,7 +330,7 @@
     .tab-content.active { display: block; }
 
     .color-grid-container { display: flex; flex-direction: column; gap: 6px; }
-    .color-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .color-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; max-height: min(42vh, 300px); overflow-y: auto; }
     .color-box { width: 100%; aspect-ratio: 1 / 1; max-width: 36px; border: 1px solid #7f9db9; cursor: pointer; border-radius: 6px; }
     .color-box:active { transform: scale(0.92); border-color: #fff; }
     .eyedropper-btn { display: flex; width: 100%; min-height: 34px; align-items: center; justify-content: center; gap: 7px; border: 1px solid #555e67; border-radius: 6px; background: #3a4146; color: #fff; cursor: pointer; font-size: 13px; }
@@ -768,8 +768,8 @@
       <div class="sub-menu" id="penSubMenu">
         <button id="typeNormal" class="active" title="一般筆" aria-label="一般筆"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 18 11-14 4 3L9 21l-5 1 1-4Z"/><path d="m14 6 4 3M5 18l4 3"/></svg></button>
         <button id="typeSoft" title="軟筆" aria-label="軟筆"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8.1 15 7.5-11a1.8 1.8 0 0 1 2.5-.5l.8.6a1.8 1.8 0 0 1 .5 2.5l-7.5 11L8.1 15Z" fill="#d4ae62"/><path d="m6.1 17.8 2.5-3.6 3.3 2.3-2.5 3.6-3.3-2.3Z" fill="#aab4bf"/><path d="m6.1 17.8 3.3 2.3-2.2 1.6-3 .8-2.3-.4 2.2-1.4 2-2.9Z" fill="#c28568"/><path d="m4.2 20.7 2.1 1m.5-2.7 2 1.3" stroke="#75503f" stroke-width="1"/></svg></button>
-        <button id="typeHighlighter" title="螢光筆" aria-label="螢光筆"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7.6 14.7 9.1-11.4a2.1 2.1 0 0 1 3-.2l1.5 1.5a2.1 2.1 0 0 1-.2 3L9.6 17.2l-2-2.5Z" fill="currentColor"/><path d="m16.1 4.1 4.1 4.1" stroke="#343a40" stroke-width="1.5"/><path d="m7.6 14.7 4 4-4 3.1-4.3-4.3 4.3-2.8Z" fill="#d6bd52"/><path d="m6.2 15.6 4.1 4.1M5.7 18.2l-2.2 2.5m4-1.1-2 2.3M1.5 22h4.2" stroke="#d6bd52" stroke-width="1.5" stroke-linecap="round"/></svg></button>
-        <button id="typeSparkle" title="星光筆" aria-label="星光筆"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 1.7 6.3L20 10.5l-6.3 2.2L12 19l-1.7-6.3L4 10.5l6.3-2.2L12 2Z" fill="#c9a83b" stroke="#c9a83b"/><path d="m5 3 .7 2.3L8 6l-2.3.7L5 9l-.7-2.3L2 6l2.3-.7L5 3Zm14 12 .6 1.8 1.9.7-1.9.6L19 20l-.6-1.9-1.9-.6 1.9-.7L19 15Z" fill="#c9a83b" stroke="#c9a83b"/></svg></button>
+        <button id="typeHighlighter" title="螢光筆" aria-label="螢光筆"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2.5 21.5 9 14.5 16 8 9.5Z" fill="currentColor" stroke-width="1.5"/><path d="M8.5 10 14 15.5 7.1 20.1 3.9 16.9Z" fill="currentColor" stroke-width="1.5"/><path d="m8.6 10 5.4 5.5" stroke="#343a40" stroke-width="1.2"/></svg></button>
+        <button id="typeSparkle" title="星光筆" aria-label="星光筆"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15.5 9.5 4-4" stroke-width="5"/><path d="m14.6 10.4 1.2 1.2" stroke="#343a40" stroke-width="1.2"/><circle cx="8" cy="15.5" r="3" fill="currentColor" stroke="none"/><path d="M8 10.7V8.5m0 11.8v2.2M3.2 15.5H1.5m11.3 0h1.7"/></svg></button>
       </div>
     </div>
 
@@ -777,8 +777,8 @@
       <button id="eraserMenuBtn" title="橡皮擦工具" aria-label="橡皮擦工具"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m13 3 8 8-9 9H7l-5-5 12-12Z"/><path d="m6 12 6 6M5 21h15M3 8H1M5 4 3.5 2.5"/></svg></button>
       <div class="sub-menu" id="eraserSubMenu">
         <button id="eraseNormal" class="active" title="筆刷擦除" aria-label="筆刷擦除"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20H7l-4-4c-1-1-1-3 0-4L13 2l9 9-9 9Z" fill="currentColor"/><path d="m6 11 6 6" stroke="#343a40" stroke-width="1.5"/></svg></button>
-        <button id="eraseObject" title="點選物件擦除" aria-label="點選物件擦除"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 21H2L12 3Z" fill="currentColor" /></svg></button>
-        <button id="eraseLasso" title="圈選擦除" aria-label="圈選擦除"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5.3c-3.2 2.8-3.6 7.7-.7 11 2.9 3.4 8.5 4.1 12.1 1.2 3.7-3 3.7-8.8.4-11.9-2.8-2.6-6.8-3.3-9.8-1.3" stroke-dasharray="2 2"/><path d="m13.3 7.2 4.5 3.7-5.3 6.5-3.2.3-2.1-2 6.1-7.5Z" fill="currentColor"/><path d="m11.5 9.5 4.5 3.7" stroke="#343a40" stroke-width="1.5"/></svg></button>
+        <button id="eraseObject" title="點選物件擦除" aria-label="點選物件擦除"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8 16 21H2Z" fill="currentColor" stroke-width="1.5"/><path d="M20.7 3.7 18.3 1.3 13.3 6.3 15.7 8.7Z" stroke-width="1.6"/><path d="m16.8 7.6-2.4-2.4" stroke-width="1.4"/></svg></button>
+        <button id="eraseLasso" title="圈選擦除" aria-label="圈選擦除"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="11" cy="14" rx="9" ry="8" stroke-width="1.5" stroke-dasharray="1.6 2.8"/><path d="M18.4 9.4 14.1 5.1 5.6 13.6 9.9 17.9Z" stroke-width="1.3"/><path d="M5.6 13.6 9.9 17.9 12.4 15.4 8.1 11.1Z" fill="currentColor" stroke-width="1.3"/></svg></button>
       </div>
     </div>
 
@@ -834,6 +834,26 @@
               <div class="color-box" style="background:#808080;" data-color="#808080"></div>
               <div class="color-box" style="background:#ffffff; border: 1px solid #7f9db9;" data-color="#ffffff"></div>
               <div class="color-box" style="background:#000000;" data-color="#000000"></div>
+              <div class="color-box" style="background:#ff9999;" data-color="#ff9999" title="淺紅色"></div>
+              <div class="color-box" style="background:#cc0000;" data-color="#cc0000" title="深紅色"></div>
+              <div class="color-box" style="background:#ff9900;" data-color="#ff9900" title="金橘色"></div>
+              <div class="color-box" style="background:#cc6600;" data-color="#cc6600" title="深橘色"></div>
+              <div class="color-box" style="background:#ffcc99;" data-color="#ffcc99" title="蜜桃色"></div>
+              <div class="color-box" style="background:#ffd966;" data-color="#ffd966" title="金黃色"></div>
+              <div class="color-box" style="background:#c99700;" data-color="#c99700" title="赭黃色"></div>
+              <div class="color-box" style="background:#ffff99;" data-color="#ffff99" title="淺黃色"></div>
+              <div class="color-box" style="background:#b6d7a8;" data-color="#b6d7a8" title="淺綠色"></div>
+              <div class="color-box" style="background:#70ad47;" data-color="#70ad47" title="草綠色"></div>
+              <div class="color-box" style="background:#00a65a;" data-color="#00a65a" title="翠綠色"></div>
+              <div class="color-box" style="background:#66cccc;" data-color="#66cccc" title="淺青色"></div>
+              <div class="color-box" style="background:#00a6a6;" data-color="#00a6a6" title="青綠色"></div>
+              <div class="color-box" style="background:#9fc5e8;" data-color="#9fc5e8" title="淺藍色"></div>
+              <div class="color-box" style="background:#4472c4;" data-color="#4472c4" title="靛藍色"></div>
+              <div class="color-box" style="background:#003f7f;" data-color="#003f7f" title="深藍色"></div>
+              <div class="color-box" style="background:#8e7cc3;" data-color="#8e7cc3" title="薰衣草紫"></div>
+              <div class="color-box" style="background:#674ea7;" data-color="#674ea7" title="深紫色"></div>
+              <div class="color-box" style="background:#c27ba0;" data-color="#c27ba0" title="玫瑰紫"></div>
+              <div class="color-box" style="background:#e06666;" data-color="#e06666" title="珊瑚紅"></div>
             </div>
           </div>
         </div>
@@ -876,6 +896,14 @@
         <button id="zoomOutBtn">
           <svg class="icon" viewBox="0 0 24 24">
             <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </button>
+        <button id="zoomPanBtn" title="移動畫布" aria-label="移動畫布">
+          <svg class="icon" viewBox="0 0 24 24">
+            <path d="M18 11V6a2 2 0 0 0-4 0v5"/>
+            <path d="M14 10V4a2 2 0 0 0-4 0v2"/>
+            <path d="M10 10.5V6a2 2 0 0 0-4 0v8"/>
+            <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 3.14-2.5L7 15"/>
           </svg>
         </button>
         <button id="zoomResetBtn">
@@ -1033,6 +1061,13 @@
     const canvas = document.getElementById('paintCanvas');
     const mainToolbar = document.getElementById('mainToolbar');
     const ctx = canvas.getContext('2d');
+    let renderQualityScale = 1;
+    const MAX_SUPERSAMPLED_PIXELS = 2560 * 1440;
+
+    // 只使用整數倍超取樣：非整數倍會讓畫布與截圖點陣圖被二次重取樣而變糊
+    function chooseRenderQualityScale(width, height, dpr) {
+      return width * height * dpr * dpr <= MAX_SUPERSAMPLED_PIXELS ? 2 : 1;
+    }
     const eyedropperPreview = document.getElementById('eyedropperPreview');
     const eyedropperPreviewSwatch = document.getElementById('eyedropperPreviewSwatch');
     const eyedropperPreviewValue = document.getElementById('eyedropperPreviewValue');
@@ -1585,7 +1620,7 @@
       } else if (currentTool === 'text') {
         canvas.className = 'text-cursor';
       } else if (currentTool === 'zoom') {
-        canvas.className = zoomMode === 'in' ? 'zoom-in-cursor' : 'zoom-out-cursor';
+        canvas.className = zoomMode === 'pan' ? 'pan-grab-cursor' : (zoomMode === 'in' ? 'zoom-in-cursor' : 'zoom-out-cursor');
       } else if (currentTool === 'eraser') {
         updateEraserCursor();
       } else {
@@ -1969,11 +2004,14 @@
       const dpr = window.devicePixelRatio || 1;
       const width = canvas.parentElement.clientWidth;
       const height = canvas.parentElement.clientHeight;
+      renderQualityScale = chooseRenderQualityScale(width, height, dpr);
+      const renderScale = dpr * renderQualityScale;
 
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
+      canvas.width = Math.round(width * renderScale);
+      canvas.height = Math.round(height * renderScale);
       ctx.resetTransform();
-      ctx.scale(dpr, dpr);
+      ctx.scale(renderScale, renderScale);
+      ctx.imageSmoothingQuality = 'high';
       redraw();
     }
 
@@ -2176,9 +2214,10 @@
       };
       const wasCompact = document.body.classList.contains('compact');
       const thumbnailCanvas = document.createElement('canvas');
-      thumbnailCanvas.width = 192;
-      thumbnailCanvas.height = 108;
+      thumbnailCanvas.width = Math.round(192 * renderQualityScale);
+      thumbnailCanvas.height = Math.round(108 * renderQualityScale);
       const thumbnailContext = thumbnailCanvas.getContext('2d');
+      thumbnailContext.imageSmoothingQuality = 'high';
       const thumbnails = [];
 
       try {
@@ -2431,7 +2470,7 @@
         for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
           showLoadingToast(`正在匯入 PDF（第 ${pageNum} / ${totalPages} 頁）...`);
           const page = await pdf.getPage(pageNum);
-          const viewport = page.getViewport({ scale: 1.6 });
+          const viewport = page.getViewport({ scale: 1.6 * renderQualityScale });
 
           const offCanvas = document.createElement('canvas');
           offCanvas.width = Math.round(viewport.width);
@@ -2651,6 +2690,12 @@
           if (imgObj.rotation) {
             const cx = imgObj.x + imgObj.w / 2, cy = imgObj.y + imgObj.h / 2;
             targetCtx.translate(cx, cy); targetCtx.rotate(imgObj.rotation); targetCtx.translate(-cx, -cy);
+          }
+          // 螢幕截圖以整數倍對應畫布像素時關閉插補，保持像素級清晰
+          const pixelRatio = imgObj.w * targetCtx.getTransform().a / imgObj.img.naturalWidth;
+          if (!imgObj.rotation && pixelRatio >= 1 && pixelRatio <= renderQualityScale + 0.01 &&
+              Math.abs(pixelRatio - Math.round(pixelRatio)) < 0.01) {
+            targetCtx.imageSmoothingEnabled = false;
           }
           targetCtx.drawImage(imgObj.img, imgObj.x, imgObj.y, imgObj.w, imgObj.h);
           targetCtx.restore();
@@ -3086,6 +3131,7 @@
       zoomMenuBtn.classList.add('active');
       document.getElementById('zoomInBtn').classList.toggle('active', mode === 'in');
       document.getElementById('zoomOutBtn').classList.toggle('active', mode === 'out');
+      document.getElementById('zoomPanBtn').classList.toggle('active', mode === 'pan');
       activeTouchEraserPos = null;
       restoreDefaultCursorForCurrentTool();
       redraw();
@@ -3103,41 +3149,18 @@
     document.getElementById('zoomInBtn').addEventListener('click', (e) => {
       e.stopPropagation();
       setZoomMode('in');
-      const cw = canvas.parentElement.clientWidth || window.innerWidth;
-      const ch = canvas.parentElement.clientHeight || window.innerHeight;
-      if (groupBounds && (selectedPaths.length > 0 || selectedImages.length > 0 || selectedTexts.length > 0)) {
-        const focusX = groupBounds.x + groupBounds.w / 2;
-        const focusY = groupBounds.y + groupBounds.h / 2;
-        viewScale = Math.min(MAX_VIEW_SCALE, Math.max(MIN_VIEW_SCALE, viewScale * 1.25));
-        viewOffsetX = (cw / 2) - focusX * viewScale;
-        viewOffsetY = (ch / 2) - focusY * viewScale;
-        syncPageViewState();
-        redraw();
-      } else {
-        applyZoomAtScreenPoint(cw / 2, ch / 2, 'in');
-      }
-      scheduleSaveProgress(400);
       zoomDropdown.classList.remove('show-sub');
     });
 
     document.getElementById('zoomOutBtn').addEventListener('click', (e) => {
       e.stopPropagation();
       setZoomMode('out');
-      const cw = canvas.parentElement.clientWidth || window.innerWidth;
-      const ch = canvas.parentElement.clientHeight || window.innerHeight;
-      if (groupBounds && (selectedPaths.length > 0 || selectedImages.length > 0 || selectedTexts.length > 0)) {
-        const focusX = groupBounds.x + groupBounds.w / 2;
-        const focusY = groupBounds.y + groupBounds.h / 2;
-        viewScale = Math.min(MAX_VIEW_SCALE, Math.max(MIN_VIEW_SCALE, viewScale / 1.25));
-        if (Math.abs(viewScale - 1.0) < 0.04) viewScale = 1.0;
-        viewOffsetX = (cw / 2) - focusX * viewScale;
-        viewOffsetY = (ch / 2) - focusY * viewScale;
-        syncPageViewState();
-        redraw();
-      } else {
-        applyZoomAtScreenPoint(cw / 2, ch / 2, 'out');
-      }
-      scheduleSaveProgress(400);
+      zoomDropdown.classList.remove('show-sub');
+    });
+
+    document.getElementById('zoomPanBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      setZoomMode('pan');
       zoomDropdown.classList.remove('show-sub');
     });
 
@@ -3399,11 +3422,12 @@
 
     function captureFullViewportWhiteboard() {
       const dpr = window.devicePixelRatio || 1;
+      const captureScale = dpr * renderQualityScale;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const snapCanvas = document.createElement('canvas');
-      snapCanvas.width = Math.round(vw * dpr);
-      snapCanvas.height = Math.round(vh * dpr);
+      snapCanvas.width = Math.round(vw * captureScale);
+      snapCanvas.height = Math.round(vh * captureScale);
       const sctx = snapCanvas.getContext('2d');
       sctx.fillStyle = '#ffffff';
       sctx.fillRect(0, 0, snapCanvas.width, snapCanvas.height);
@@ -3412,14 +3436,18 @@
       sctx.drawImage(
         canvas,
         0, 0, canvas.width, canvas.height,
-        cRect.left * dpr, cRect.top * dpr, cRect.width * dpr, cRect.height * dpr
+        cRect.left * captureScale, cRect.top * captureScale,
+        cRect.width * captureScale, cRect.height * captureScale
       );
 
       const toolbarEl = document.getElementById('mainToolbar');
       if (toolbarEl) {
         const tRect = toolbarEl.getBoundingClientRect();
         sctx.fillStyle = '#333333';
-        sctx.fillRect(tRect.left * dpr, tRect.top * dpr, tRect.width * dpr, tRect.height * dpr);
+        sctx.fillRect(
+          tRect.left * captureScale, tRect.top * captureScale,
+          tRect.width * captureScale, tRect.height * captureScale
+        );
       }
 
       return snapCanvas.toDataURL('image/png');
@@ -3445,6 +3473,58 @@
       capturedScreenImg.src = dataUrl;
     }
 
+    // 視窗縮圖會被縮放到指定尺寸（小視窗會被放大而變糊），改用串流取得視窗的原生解析度
+    async function captureWindowAtNativeSize(sourceId) {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          mandatory: {
+            chromeMediaSource: 'desktop',
+            chromeMediaSourceId: sourceId,
+            maxWidth: 16384,
+            maxHeight: 16384
+          }
+        }
+      });
+      try {
+        const video = document.createElement('video');
+        video.muted = true;
+        video.srcObject = stream;
+        await new Promise((resolve, reject) => {
+          video.onloadedmetadata = resolve;
+          video.onerror = () => reject(new Error('無法讀取視窗影像。'));
+        });
+        await video.play();
+        await new Promise(resolve => {
+          const timer = setTimeout(resolve, 1000);
+          if (video.requestVideoFrameCallback) {
+            video.requestVideoFrameCallback(() => { clearTimeout(timer); resolve(); });
+          } else {
+            clearTimeout(timer);
+            setTimeout(resolve, 300);
+          }
+        });
+        if (!video.videoWidth || !video.videoHeight) throw new Error('無法取得視窗影像尺寸。');
+
+        const frameCanvas = document.createElement('canvas');
+        frameCanvas.width = video.videoWidth;
+        frameCanvas.height = video.videoHeight;
+        frameCanvas.getContext('2d').drawImage(video, 0, 0);
+        return frameCanvas.toDataURL('image/png');
+      } finally {
+        stream.getTracks().forEach(track => track.stop());
+      }
+    }
+
+    async function captureWindowImage(sourceId) {
+      try {
+        return await captureWindowAtNativeSize(sourceId);
+      } catch (error) {
+        console.warn('無法以原生解析度擷取視窗，改用縮圖擷取。', error);
+        return window.whiteboardCapture.captureWindow(sourceId);
+      }
+    }
+
     function showWindowPicker(sources) {
       windowPickerGrid.replaceChildren();
       windowPickerStatus.textContent = sources.length
@@ -3468,7 +3548,7 @@
           button.disabled = true;
           windowPickerStatus.textContent = `正在擷取「${source.name}」…`;
           try {
-            const image = await window.whiteboardCapture.captureWindow(source.id);
+            const image = await captureWindowImage(source.id);
             windowPicker.classList.remove('show');
             launchSnippingWithImage(image);
           } catch (error) {
@@ -4675,7 +4755,7 @@
         isPanning = false;
         panMoved = false;
         restoreDefaultCursorForCurrentTool();
-        if (!wasDragged && currentTool === 'zoom' && e) {
+        if (!wasDragged && currentTool === 'zoom' && zoomMode !== 'pan' && e) {
           const sp = getScreenPos(e);
           applyZoomAtScreenPoint(sp.x, sp.y, zoomMode);
         }
