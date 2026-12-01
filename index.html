@@ -2192,7 +2192,7 @@
       switchPage(pages.length - 1);
     }
 
-    function createPageOverview() {
+    function createPageOverview(previewIndex = null) {
       syncPageViewState();
       const previousState = {
         currentPageIndex,
@@ -2213,9 +2213,13 @@
         currentTool
       };
       const wasCompact = document.body.classList.contains('compact');
+      const isPreview = previewIndex !== null;
+      if (isPreview && (!Number.isInteger(previewIndex) || previewIndex < 0 || previewIndex >= pages.length)) {
+        throw new Error('指定的頁面不存在。');
+      }
       const thumbnailCanvas = document.createElement('canvas');
-      thumbnailCanvas.width = Math.round(192 * renderQualityScale);
-      thumbnailCanvas.height = Math.round(108 * renderQualityScale);
+      thumbnailCanvas.width = isPreview ? canvas.width : Math.round(192 * renderQualityScale);
+      thumbnailCanvas.height = isPreview ? canvas.height : Math.round(108 * renderQualityScale);
       const thumbnailContext = thumbnailCanvas.getContext('2d');
       thumbnailContext.imageSmoothingQuality = 'high';
       const thumbnails = [];
@@ -2236,6 +2240,7 @@
         interactionState = null;
 
         pages.forEach((page, index) => {
+          if (isPreview && index !== previewIndex) return;
           currentPageIndex = index;
           paths = page.paths;
           images = page.images;
@@ -2272,6 +2277,7 @@
         redraw();
       }
 
+      if (isPreview) return { index: previewIndex, thumbnail: thumbnails[0] };
       return {
         currentPageIndex: previousState.currentPageIndex,
         pages: thumbnails.map((thumbnail, index) => ({
@@ -2304,6 +2310,8 @@
           let result;
           if (request.action === 'list') {
             result = createPageOverview();
+          } else if (request.action === 'preview') {
+            result = createPageOverview(request.pageIndex);
           } else if (request.action === 'add') {
             result = await addPageFromSettings();
           } else if (request.action === 'delete') {

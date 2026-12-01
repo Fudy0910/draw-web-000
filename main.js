@@ -207,6 +207,12 @@ function requestPageRenderer(action, data = {}) {
 
 ipcMain.handle('app:get-pages', () => requestPageRenderer('list'));
 ipcMain.handle('app:add-page', () => requestPageRenderer('add'));
+ipcMain.handle('app:get-page-preview', (_event, pageIndex) => {
+  if (!Number.isInteger(pageIndex) || pageIndex < 0) {
+    throw new Error('無效的頁碼。');
+  }
+  return requestPageRenderer('preview', { pageIndex });
+});
 ipcMain.handle('app:delete-page', (_event, pageIndex) => {
   if (!Number.isInteger(pageIndex) || pageIndex < 0) {
     throw new Error('無效的頁碼。');

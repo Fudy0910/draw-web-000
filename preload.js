@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('whiteboardApp', {
   getPages: () => ipcRenderer.invoke('app:get-pages'),
   addPage: () => ipcRenderer.invoke('app:add-page'),
   deletePage: pageIndex => ipcRenderer.invoke('app:delete-page', pageIndex),
+  getPagePreview: pageIndex => ipcRenderer.invoke('app:get-page-preview', pageIndex),
   onMiniBackground: callback => {
     const listener = (_event, isDark) => callback(isDark);
     ipcRenderer.on('mini:background', listener);
