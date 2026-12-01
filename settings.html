@@ -74,33 +74,8 @@
       background: #000;
     }
     #pagePreviewImage { width: 100%; height: 100%; object-fit: contain; }
-    #pagePreviewDrawing {
-      position: absolute;
-      z-index: 11;
-      touch-action: none;
-      pointer-events: none;
-    }
-    #pagePreviewDrawing.active { pointer-events: auto; }
-    #pagePreviewToolbar {
-      position: absolute;
-      z-index: 12;
-      top: 14px;
-      left: 50%;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px;
-      border: 1px solid #49515a;
-      border-radius: 10px;
-      background: rgba(32, 37, 42, 0.92);
-      transform: translateX(-50%);
-    }
-    #pagePreviewToolbar button.active { background: #1674c4; }
-    #pagePreviewSave { background: #218838; }
-    #pagePreviewSave:hover { background: #28a745; }
     #pagePreviewClose {
       position: absolute;
-      z-index: 13;
       top: 14px;
       right: 14px;
       width: 44px;
@@ -136,7 +111,7 @@
     </section>
     <section id="pagePanel" hidden>
       <div class="page-settings-toolbar">
-        <p>點選頁面預覽以全螢幕檢視；選擇筆或橡皮擦即可繪圖。刪除最後一頁時會建立一張空白頁。</p>
+        <p>管理白板頁面。刪除最後一頁時會建立一張空白頁。</p>
         <button id="pageAddBtn" type="button">＋ 新增頁面</button>
       </div>
       <div id="pageList" aria-live="polite"></div>
@@ -145,12 +120,6 @@
   </main>
   <div id="pagePreview" hidden>
     <img id="pagePreviewImage" alt="">
-    <canvas id="pagePreviewDrawing" aria-label="頁面繪圖層"></canvas>
-    <div id="pagePreviewToolbar" aria-label="預覽繪圖工具">
-      <button id="pagePreviewPen" type="button" aria-pressed="false">✎ 筆</button>
-      <button id="pagePreviewEraser" type="button" aria-pressed="false">⌫ 橡皮擦</button>
-      <button id="pagePreviewSave" type="button">儲存繪圖</button>
-    </div>
     <button id="pagePreviewClose" type="button" title="結束全螢幕" aria-label="結束全螢幕">✕</button>
   </div>
   <script>
@@ -200,16 +169,7 @@
     const pagePreview = document.getElementById('pagePreview');
     const pagePreviewImage = document.getElementById('pagePreviewImage');
     const pagePreviewClose = document.getElementById('pagePreviewClose');
-    const pagePreviewDrawing = document.getElementById('pagePreviewDrawing');
-    const pagePreviewContext = pagePreviewDrawing.getContext('2d');
-    const pagePreviewPen = document.getElementById('pagePreviewPen');
-    const pagePreviewEraser = document.getElementById('pagePreviewEraser');
-    const pagePreviewSave = document.getElementById('pagePreviewSave');
     let pagePreviewToken = 0;
-    let activePagePreview = null;
-    let previewDrawingTool = null;
-    let previewDrawingDirty = false;
-    let previewPointerId = null;
     let toolbarSettings = { order: toolbarIds.slice(), hidden: [] };
     let pageOverview = null;
 
@@ -322,8 +282,8 @@
         thumbnail.className = 'page-thumbnail';
         thumbnail.src = page.thumbnail;
         thumbnail.alt = `第 ${page.number} 頁預覽`;
-        thumbnail.title = '點選以全螢幕檢視並繪圖';
-        thumbnail.addEventListener('click', () => openPagePreview(page));
+        thumbnail.title = '雙擊以全螢幕檢視';
+        thumbnail.addEventListener('dblclick', () => openPagePreview(page));
 
         const footer = document.createElement('div');
         footer.className = 'page-card-footer';
@@ -425,109 +385,10 @@
       return !pagePreview.hidden;
     }
 
-    function layoutPagePreviewDrawing() {
-      if (!activePagePreview) return;
-      const bounds = pagePreview.getBoundingClientRect();
-      const aspect = activePagePreview.width / activePagePreview.height;
-      const width = Math.min(bounds.width, bounds.height * aspect);
-      const height = width / aspect;
-      pagePreviewDrawing.style.left = `${(bounds.width - width) / 2}px`;
-      pagePreviewDrawing.style.top = `${(bounds.height - height) / 2}px`;
-      pagePreviewDrawing.style.width = `${width}px`;
-      pagePreviewDrawing.style.height = `${height}px`;
-      const pixelRatio = window.devicePixelRatio || 1;
-      const pixelWidth = Math.max(1, Math.round(activePagePreview.width * pixelRatio));
-      const pixelHeight = Math.max(1, Math.round(activePagePreview.height * pixelRatio));
-      if (pagePreviewDrawing.width !== pixelWidth || pagePreviewDrawing.height !== pixelHeight) {
-        const previousImage = previewDrawingDirty ? pagePreviewDrawing.toDataURL() : null;
-        const previewWidth = activePagePreview.width;
-        const previewHeight = activePagePreview.height;
-        pagePreviewDrawing.width = pixelWidth;
-        pagePreviewDrawing.height = pixelHeight;
-        pagePreviewContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-        if (previousImage) {
-          const image = new Image();
-          image.onload = () => {
-            if (activePagePreview) {
-              pagePreviewContext.drawImage(image, 0, 0, previewWidth, previewHeight);
-            }
-          };
-          image.src = previousImage;
-        }
-      } else {
-        pagePreviewContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-      }
-      updatePreviewDrawingCursor();
-    }
-
-    function setPreviewDrawingTool(tool) {
-      previewDrawingTool = tool;
-      pagePreviewDrawing.classList.toggle('active', !!tool);
-      pagePreviewPen.classList.toggle('active', tool === 'pen');
-      pagePreviewEraser.classList.toggle('active', tool === 'eraser');
-      pagePreviewPen.setAttribute('aria-pressed', String(tool === 'pen'));
-      pagePreviewEraser.setAttribute('aria-pressed', String(tool === 'eraser'));
-      updatePreviewDrawingCursor();
-    }
-
-    // 圖示與白板中的畫筆、橡皮擦游標相同。
-    function updatePreviewDrawingCursor() {
-      if (previewDrawingTool === 'pen') {
-        pagePreviewDrawing.style.cursor = `url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="%23333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>') 0 24, crosshair`;
-      } else if (previewDrawingTool === 'eraser') {
-        const bounds = pagePreviewDrawing.getBoundingClientRect();
-        const diameter = activePagePreview
-          ? Math.round(24 * bounds.width / activePagePreview.width)
-          : 28;
-        const size = Math.min(124, Math.max(16, diameter));
-        const half = Math.round(size / 2);
-        pagePreviewDrawing.style.cursor = `url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="%23ddd" stroke="%23333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H7L3 16C2 15 2 13 3 12L13 2l9 9-9 9z"/><path d="M6 11l6 6"/></svg>') ${half} ${half}, auto`;
-      } else {
-        pagePreviewDrawing.style.cursor = '';
-      }
-    }
-
-    function getPreviewDrawingPoint(event) {
-      const bounds = pagePreviewDrawing.getBoundingClientRect();
-      return {
-        x: (event.clientX - bounds.left) * activePagePreview.width / bounds.width,
-        y: (event.clientY - bounds.top) * activePagePreview.height / bounds.height
-      };
-    }
-
-    async function savePagePreviewDrawing() {
-      if (!previewDrawingDirty || !activePagePreview) return;
-      pagePreviewSave.disabled = true;
-      try {
-        const drawing = {
-          pageIndex: activePagePreview.index,
-          dataUrl: pagePreviewDrawing.toDataURL('image/png'),
-          x: -activePagePreview.viewOffsetX / activePagePreview.viewScale,
-          y: -activePagePreview.viewOffsetY / activePagePreview.viewScale,
-          width: activePagePreview.width / activePagePreview.viewScale,
-          height: activePagePreview.height / activePagePreview.viewScale
-        };
-        const overview = await window.whiteboardApp.savePageDrawing(drawing);
-        renderPages(overview);
-        previewDrawingDirty = false;
-        pagePreviewContext.clearRect(0, 0, activePagePreview.width, activePagePreview.height);
-        pageSettingsStatus.textContent = `第 ${activePagePreview.index + 1} 頁繪圖已儲存。`;
-      } catch (error) {
-        console.error('無法儲存頁面繪圖。', error);
-        alert(`無法儲存頁面繪圖：${error.message || '請稍後再試。'}`);
-      } finally {
-        pagePreviewSave.disabled = !previewDrawingDirty;
-      }
-    }
-
-    async function closePagePreview() {
-      await savePagePreviewDrawing();
-      if (previewDrawingDirty) return;
+    function closePagePreview() {
       pagePreviewToken++;
       pagePreview.hidden = true;
       pagePreviewImage.removeAttribute('src');
-      activePagePreview = null;
-      setPreviewDrawingTool(null);
     }
 
     async function openPagePreview(page) {
@@ -536,80 +397,17 @@
       pagePreviewImage.alt = `第 ${page.number} 頁`;
       pagePreview.hidden = false;
       pagePreviewClose.focus();
-      activePagePreview = null;
-      pagePreviewPen.disabled = true;
-      pagePreviewEraser.disabled = true;
-      pagePreviewSave.disabled = true;
-      pagePreviewDrawing.width = 1;
-      pagePreviewDrawing.height = 1;
-      pagePreviewContext.clearRect(0, 0, 1, 1);
-      previewDrawingDirty = false;
-      setPreviewDrawingTool(null);
       try {
         const preview = await window.whiteboardApp.getPagePreview(page.index);
         if (token === pagePreviewToken && preview && preview.thumbnail) {
           pagePreviewImage.src = preview.thumbnail;
-          activePagePreview = {
-            index: preview.index,
-            width: preview.width,
-            height: preview.height,
-            viewScale: preview.viewScale,
-            viewOffsetX: preview.viewOffsetX,
-            viewOffsetY: preview.viewOffsetY
-          };
-          layoutPagePreviewDrawing();
-          pagePreviewPen.disabled = false;
-          pagePreviewEraser.disabled = false;
         }
       } catch (error) {
         console.error('無法載入頁面全螢幕預覽。', error);
-        pageSettingsStatus.textContent = `無法載入頁面預覽：${error.message || '請稍後再試。'}`;
       }
     }
 
-    pagePreviewPen.addEventListener('click', () => setPreviewDrawingTool(previewDrawingTool === 'pen' ? null : 'pen'));
-    pagePreviewEraser.addEventListener('click', () => setPreviewDrawingTool(previewDrawingTool === 'eraser' ? null : 'eraser'));
-    pagePreviewSave.addEventListener('click', savePagePreviewDrawing);
-    pagePreviewDrawing.addEventListener('pointerdown', event => {
-      if (!previewDrawingTool || !activePagePreview) return;
-      event.preventDefault();
-      previewPointerId = event.pointerId;
-      pagePreviewDrawing.setPointerCapture(event.pointerId);
-      const point = getPreviewDrawingPoint(event);
-      const bounds = pagePreviewDrawing.getBoundingClientRect();
-      const lineWidth = (previewDrawingTool === 'pen' ? 5 : 24) *
-        activePagePreview.width / bounds.width;
-      pagePreviewContext.globalCompositeOperation = previewDrawingTool === 'eraser'
-        ? 'destination-out'
-        : 'source-over';
-      pagePreviewContext.strokeStyle = '#111111';
-      pagePreviewContext.fillStyle = '#111111';
-      pagePreviewContext.lineWidth = lineWidth;
-      pagePreviewContext.lineCap = 'round';
-      pagePreviewContext.lineJoin = 'round';
-      pagePreviewContext.beginPath();
-      pagePreviewContext.arc(point.x, point.y, lineWidth / 2, 0, Math.PI * 2);
-      pagePreviewContext.fill();
-      pagePreviewContext.beginPath();
-      pagePreviewContext.moveTo(point.x, point.y);
-      previewDrawingDirty = true;
-      pagePreviewSave.disabled = false;
-    });
-    pagePreviewDrawing.addEventListener('pointermove', event => {
-      if (event.pointerId !== previewPointerId || !activePagePreview) return;
-      const point = getPreviewDrawingPoint(event);
-      pagePreviewContext.lineTo(point.x, point.y);
-      pagePreviewContext.stroke();
-    });
-    const finishPreviewStroke = event => {
-      if (event.pointerId !== previewPointerId) return;
-      pagePreviewContext.globalCompositeOperation = 'source-over';
-      previewPointerId = null;
-    };
-    pagePreviewDrawing.addEventListener('pointerup', finishPreviewStroke);
-    pagePreviewDrawing.addEventListener('pointercancel', finishPreviewStroke);
     pagePreviewClose.addEventListener('click', closePagePreview);
-    window.addEventListener('resize', layoutPagePreviewDrawing);
 
     document.getElementById('settingsClose').addEventListener('click', () => window.close());
     window.addEventListener('keydown', event => {

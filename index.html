@@ -2298,8 +2298,6 @@
         throw new Error('指定的頁面不存在。');
       }
       const thumbnails = [];
-      let previewWidth = 0;
-      let previewHeight = 0;
 
       try {
         if (wasCompact) {
@@ -2311,10 +2309,6 @@
         thumbnailCanvas.height = isPreview ? canvas.height : Math.round(108 * renderQualityScale);
         const thumbnailContext = thumbnailCanvas.getContext('2d');
         thumbnailContext.imageSmoothingQuality = 'high';
-        if (isPreview) {
-          previewWidth = canvas.parentElement.clientWidth;
-          previewHeight = canvas.parentElement.clientHeight;
-        }
         currentTool = 'pen';
         selectedPaths = [];
         selectedImages = [];
@@ -2363,18 +2357,7 @@
         redraw();
       }
 
-      if (isPreview) {
-        const previewPage = pages[previewIndex];
-        return {
-          index: previewIndex,
-          thumbnail: thumbnails[0],
-          width: previewWidth,
-          height: previewHeight,
-          viewScale: previewPage.viewScale !== undefined ? previewPage.viewScale : 1,
-          viewOffsetX: previewPage.viewOffsetX !== undefined ? previewPage.viewOffsetX : 0,
-          viewOffsetY: previewPage.viewOffsetY !== undefined ? previewPage.viewOffsetY : 0
-        };
-      }
+      if (isPreview) return { index: previewIndex, thumbnail: thumbnails[0] };
       return {
         currentPageIndex: previousState.currentPageIndex,
         pages: thumbnails.map((thumbnail, index) => ({
@@ -2400,52 +2383,6 @@
       return createPageOverview();
     }
 
-    async function addPageDrawingFromSettings(drawing) {
-      if (
-        !drawing ||
-        !Number.isInteger(drawing.pageIndex) ||
-        drawing.pageIndex < 0 ||
-        drawing.pageIndex >= pages.length ||
-        typeof drawing.dataUrl !== 'string' ||
-        !/^data:image\/png;base64,/i.test(drawing.dataUrl) ||
-        !['x', 'y', 'width', 'height'].every(key =>
-          typeof drawing[key] === 'number' && Number.isFinite(drawing[key])
-        ) ||
-        drawing.width <= 0 ||
-        drawing.height <= 0
-      ) {
-        throw new Error('無效的頁面繪圖資料。');
-      }
-
-      const img = await new Promise((resolve, reject) => {
-        const image = new Image();
-        image.onload = () => resolve(image);
-        image.onerror = () => reject(new Error('無法載入頁面繪圖。'));
-        image.src = drawing.dataUrl;
-      });
-
-      const page = pages[drawing.pageIndex];
-      recordUndoStep(drawing.pageIndex);
-      imageCache.set(drawing.dataUrl, img);
-      page.images.push({
-        img,
-        x: drawing.x,
-        y: drawing.y,
-        w: drawing.width,
-        h: drawing.height,
-        src: drawing.dataUrl,
-        isOverlay: true,
-        opacity: 1,
-        rotation: 0
-      });
-      if (drawing.pageIndex === currentPageIndex) {
-        images = page.images;
-        redraw();
-      }
-      await saveProgress();
-      return createPageOverview();
-    }
-
     if (window.whiteboardApp) {
       window.whiteboardApp.onPageRequest(async request => {
         try {
@@ -2459,8 +2396,6 @@
             result = await addPageFromSettings();
           } else if (request.action === 'delete') {
             result = await deletePageFromSettings(request.pageIndex);
-          } else if (request.action === 'apply-drawing') {
-            result = await addPageDrawingFromSettings(request);
           } else {
             throw new Error('未知的頁面管理操作。');
           }

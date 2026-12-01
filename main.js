@@ -484,24 +484,6 @@ ipcMain.handle('app:minimize-to-corner', async event => {
   });
 });
 
-ipcMain.handle('app:save-page-drawing', (_event, drawing) => {
-  if (
-    !drawing ||
-    !Number.isInteger(drawing.pageIndex) ||
-    typeof drawing.dataUrl !== 'string' ||
-    !/^data:image\/png;base64,/i.test(drawing.dataUrl) ||
-    drawing.dataUrl.length > 50 * 1024 * 1024 ||
-    !['x', 'y', 'width', 'height'].every(key =>
-      typeof drawing[key] === 'number' && Number.isFinite(drawing[key])
-    ) ||
-    drawing.width <= 0 ||
-    drawing.height <= 0
-  ) {
-    throw new Error('無效的頁面繪圖資料。');
-  }
-  return requestPageRenderer('apply-drawing', drawing);
-});
-
 ipcMain.handle('app:restore-canvas', event => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win || win.isDestroyed()) return;
