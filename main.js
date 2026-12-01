@@ -10,10 +10,15 @@ let isQuitting = false;
 let restoreMainAfterSettings = false;
 let restoreMiniAfterSettings = false;
 let restoreMiniBounds = null;
+let lastMiniBounds = null;
+let miniBoundsSaveTimer = null;
 let nextPageRequestId = 0;
 const pendingPageRequests = new Map();
 const launchedHidden = process.argv.includes('--hidden');
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
+const MINI_WIDTH = 52;
+const MINI_HEIGHT = 96;
+const MINI_MARGIN = 12;
 const toolbarSettingIds = [
   'close', 'select', 'pen', 'eraser', 'text', 'color', 'zoom', 'undo', 'redo',
   'openFile', 'screenshot', 'pageNavigation', 'newPage', 'deletePage', 'clear',
@@ -250,6 +255,21 @@ ipcMain.handle('app:confirm-close', async event => {
   return response === 0;
 });
 
+ipcMain.handle('app:confirm-open-file', async event => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win || win.isDestroyed()) throw new Error('白板視窗已關閉。');
+
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'question',
+    title: '開啟檔案',
+    message: '要先儲存目前白板嗎？',
+    buttons: ['儲存並開啟', '不儲存直接開啟', '取消'],
+    defaultId: 0,
+    cancelId: 2
+  });
+  return response;
+});
+
 function getOwnWindowHandle(win) {
   const handle = win.getNativeWindowHandle();
   const value = handle.length >= 8
@@ -411,31 +431,75 @@ ipcMain.handle('app:hide-to-tray', () => {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();
 });
 
-ipcMain.handle('app:minimize-to-corner', event => {
+ipcMain.handle('app:minimize-to-corner', async event => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win || win.isDestroyed()) return;
 
   const { workArea } = screen.getDisplayMatching(win.getBounds());
-  const width = 52;
-  const height = 96;
-  const margin = 12;
+  const requestedBounds = lastMiniBounds || {
+    x: workArea.x + workArea.width - MINI_WIDTH - MINI_MARGIN,
+    y: workArea.y + workArea.height - MINI_HEIGHT - MINI_MARGIN,
+    width: MINI_WIDTH,
+    height: MINI_HEIGHT
+  };
+  const bounds = {
+    x: Math.max(workArea.x, Math.min(requestedBounds.x, workArea.x + workArea.width - MINI_WIDTH)),
+    y: Math.max(workArea.y, Math.min(requestedBounds.y, workArea.y + workArea.height - MINI_HEIGHT)),
+    width: MINI_WIDTH,
+    height: MINI_HEIGHT
+  };
 
-  win.setKiosk(false);
-  win.setFullScreen(false);
-  win.setResizable(false);
-  win.setMinimumSize(0, 0);
-  win.setFocusable(false);
-  win.setAlwaysOnTop(true, 'floating');
-  win.setBounds({
-    x: workArea.x + workArea.width - width - margin,
-    y: workArea.y + workArea.height - height - margin,
-    width,
-    height
-  });
-  win.showInactive();
+  const waitForPaint = () => win.webContents.executeJavaScript(
+    'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))'
+  );
+
+  // 視窗保持透明度 0，直到迷你面板已在小視窗內繪製完成，避免全螢幕透明視窗顯示黑色。
+  win.setOpacity(0);
+  try {
+    await win.webContents.executeJavaScript("document.body.classList.add('compact')");
+    await waitForPaint();
+    win.setKiosk(false);
+    win.setFullScreen(false);
+    win.setResizable(false);
+    win.setMinimumSize(0, 0);
+    win.setFocusable(false);
+    win.setAlwaysOnTop(true, 'floating');
+    win.setBounds(bounds);
+    lastMiniBounds = bounds;
+    fs.writeFile(
+      path.join(app.getPath('userData'), 'mini-bounds.json'),
+      JSON.stringify(bounds),
+      'utf8'
+    ).catch(error => console.error('無法儲存迷你面板位置。', error));
+    await waitForPaint();
+  } finally {
+    if (!win.isDestroyed()) {
+      win.setOpacity(1);
+      win.showInactive();
+    }
+  }
+  if (win.isDestroyed()) return;
   updateMiniBackground(win).catch(error => {
     console.error('無法判斷迷你面板周圍的亮度。', error);
   });
+});
+
+ipcMain.handle('app:save-page-drawing', (_event, drawing) => {
+  if (
+    !drawing ||
+    !Number.isInteger(drawing.pageIndex) ||
+    typeof drawing.dataUrl !== 'string' ||
+    !/^data:image\/png;base64,/i.test(drawing.dataUrl) ||
+    drawing.dataUrl.length > 50 * 1024 * 1024 ||
+    !['x', 'y', 'width', 'height'].every(key =>
+      typeof drawing[key] === 'number' && Number.isFinite(drawing[key])
+    ) ||
+    drawing.width <= 0 ||
+    drawing.height <= 0
+  ) {
+    throw new Error('無效的頁面繪圖資料。');
+  }
+  return requestPageRenderer('apply-drawing', drawing);
 });
 
 ipcMain.handle('app:restore-canvas', event => {
@@ -497,6 +561,15 @@ function createWindow(showOnReady = true) {
     const x = Math.max(workArea.x, Math.min(bounds.x, workArea.x + workArea.width - bounds.width));
     const y = Math.max(workArea.y, Math.min(bounds.y, workArea.y + workArea.height - bounds.height));
     if (x !== bounds.x || y !== bounds.y) win.setPosition(x, y);
+    lastMiniBounds = { x, y, width: bounds.width, height: bounds.height };
+    clearTimeout(miniBoundsSaveTimer);
+    miniBoundsSaveTimer = setTimeout(() => {
+      fs.writeFile(
+        path.join(app.getPath('userData'), 'mini-bounds.json'),
+        JSON.stringify(lastMiniBounds),
+        'utf8'
+      ).catch(error => console.error('無法儲存迷你面板位置。', error));
+    }, 250);
 
     clearTimeout(backgroundCheckTimer);
     backgroundCheckTimer = setTimeout(() => {
@@ -522,14 +595,33 @@ if (hasSingleInstanceLock) {
   });
 
   app.whenReady().then(() => {
-    if (app.isPackaged) {
-      app.setLoginItemSettings({
-        openAtLogin: true,
-        args: ['--hidden']
+    fs.readFile(path.join(app.getPath('userData'), 'mini-bounds.json'), 'utf8')
+      .then(contents => {
+        const bounds = JSON.parse(contents);
+        if (
+          bounds &&
+          ['x', 'y', 'width', 'height'].every(key =>
+            typeof bounds[key] === 'number' && Number.isFinite(bounds[key])
+          ) &&
+          bounds.width > 0 &&
+          bounds.height > 0
+        ) {
+          lastMiniBounds = bounds;
+        }
+      })
+      .catch(error => {
+        if (error.code !== 'ENOENT') console.error('無法載入迷你面板位置。', error);
+      })
+      .finally(() => {
+        if (app.isPackaged) {
+          app.setLoginItemSettings({
+            openAtLogin: true,
+            args: ['--hidden']
+          });
+        }
+        createTray();
+        createWindow(!launchedHidden);
       });
-    }
-    createTray();
-    createWindow(!launchedHidden);
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow(true);

@@ -473,6 +473,7 @@
     .text-size-step-btn { width: 26px; height: 26px; border: 1px solid #5c656e; background: #3a4146; color: #fff; border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer; }
     #textBarSizeRange { width: 84px; cursor: pointer; }
     #textBarSizeVal { font-size: 12px; font-weight: 700; color: #ffc107; min-width: 38px; text-align: center; }
+    #textBarFontSelect { max-width: 180px; height: 28px; border: 1px solid #5c656e; border-radius: 6px; background: #3a4146; color: #fff; padding: 0 6px; font-size: 12px; }
     #textConfirmBtn { display: none; background: #28a745; color: #fff; border: none; border-radius: 7px; padding: 5px 10px; font-size: 12px; font-weight: bold; cursor: pointer; }
     #textConfirmBtn.show { display: inline-flex; align-items: center; }
     #inlineTextEditor {
@@ -500,6 +501,7 @@
       left: calc(14px + env(safe-area-inset-left));
       bottom: calc(14px + env(safe-area-inset-bottom));
       z-index: 220;
+      display: none;
     }
 
     #zoomBadge {
@@ -670,10 +672,11 @@
       <div class="text-bar-divider"></div>
       <div class="text-bar-group">
         <button type="button" class="text-size-step-btn" id="textSizeDecBtn" title="縮小字體">−</button>
-        <input type="range" id="textBarSizeRange" min="12" max="120" value="32" title="字體大小">
+        <input type="range" id="textBarSizeRange" min="12" max="800" value="32" title="字體大小">
         <span id="textBarSizeVal">32px</span>
         <button type="button" class="text-size-step-btn" id="textSizeIncBtn" title="放大字體">＋</button>
       </div>
+      <select id="textBarFontSelect" title="文字字體" aria-label="文字字體"></select>
       <button type="button" id="textConfirmBtn">✓ 完成</button>
     </div>
     <textarea id="inlineTextEditor" rows="1" spellcheck="false" placeholder="輸入文字..."></textarea>
@@ -1145,6 +1148,7 @@
     const textBarSizeVal = document.getElementById('textBarSizeVal');
     const textSizeIncBtn = document.getElementById('textSizeIncBtn');
     const textConfirmBtn = document.getElementById('textConfirmBtn');
+    const textBarFontSelect = document.getElementById('textBarFontSelect');
     const inlineTextEditor = document.getElementById('inlineTextEditor');
 
     const topRightMenuWrapper = document.getElementById('topRightMenuWrapper');
@@ -1217,9 +1221,7 @@
       try {
         await progressReady;
         await saveProgress();
-        document.body.classList.add('compact');
         stopSparkleAnimation();
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         await window.whiteboardApp.minimizeToCorner();
       } catch (error) {
         document.body.classList.remove('compact');
@@ -1310,6 +1312,38 @@
       550, 600, 650, 700, 750, 800, 850, 900, 950, 10000
     ];
     const TEXT_FONT_FAMILY = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    const TEXT_FONT_FAMILIES = Array.from(new Set([
+      'Arial', 'Arial Black', 'Arial Narrow', 'Arial Rounded MT Bold', 'Bahnschrift',
+      'Calibri', 'Cambria', 'Candara', 'Comic Sans MS', 'Consolas',
+      'Courier New', 'Georgia', 'Impact', 'Segoe UI', 'Tahoma',
+      'Times New Roman', 'Trebuchet MS', 'Verdana', 'Microsoft JhengHei', 'Microsoft YaHei',
+      'SimSun', 'Yu Gothic',
+      'Baskerville Old Face', 'Bell MT', 'Berlin Sans FB', 'Bernard MT Condensed', 'Blackadder ITC',
+      'Bodoni MT', 'Book Antiqua', 'Bookman Old Style', 'Bradley Hand ITC', 'Britannic Bold',
+      'Broadway', 'Brush Script MT', 'Calibri', 'Calibri Light', 'Californian FB',
+      'Cambria', 'Cambria Math', 'Candara', 'Cascadia Code', 'Cascadia Mono',
+      'Castellar', 'Centaur', 'Century', 'Century Gothic', 'Century Schoolbook',
+      'Chiller', 'Comic Sans MS', 'Consolas', 'Constantia', 'Copperplate Gothic Bold',
+      'Corbel', 'Courier New', 'Curlz MT', 'Dubai', 'Ebrima',
+      'Edwardian Script ITC', 'Elephant', 'Engravers MT', 'Eras ITC', 'Felix Titling',
+      'Footlight MT Light', 'Forte', 'Franklin Gothic Medium', 'Freestyle Script', 'French Script MT',
+      'Gabriola', 'Gadugi', 'Garamond', 'Georgia', 'Gigi',
+      'Gill Sans MT', 'Gill Sans Ultra Bold', 'Gloucester MT Extra Condensed', 'Goudy Old Style', 'Haettenschweiler',
+      'Harlow Solid Italic', 'Harrington', 'High Tower Text', 'Impact', 'Imprint MT Shadow',
+      'Informal Roman', 'Ink Free', 'Javanese Text', 'Jokerman', 'Juice ITC',
+      'Kristen ITC', 'Kunstler Script', 'Leelawadee UI', 'Lucida Bright', 'Lucida Calligraphy',
+      'Lucida Console', 'Lucida Fax', 'Lucida Handwriting', 'Lucida Sans Unicode', 'Magneto',
+      'Maiandra GD', 'Malgun Gothic', 'Matura MT Script Capitals', 'Microsoft Himalaya', 'Microsoft JhengHei',
+      'Microsoft New Tai Lue', 'Microsoft PhagsPa', 'Microsoft Tai Le', 'Microsoft YaHei', 'Microsoft Yi Baiti',
+      'MingLiU', 'Mongolian Baiti', 'Monotype Corsiva', 'MS Gothic', 'MV Boli',
+      'Myanmar Text', 'Niagara Engraved', 'Nirmala UI', 'OCR A Extended', 'Old English Text MT',
+      'Onyx', 'Palace Script MT', 'Papyrus', 'Perpetua', 'Perpetua Titling MT',
+      'Poor Richard', 'Pristina', 'Rage Italic', 'Ravie', 'Rockwell',
+      'Rockwell Extra Bold', 'Segoe Print', 'Segoe Script', 'Segoe UI', 'Showcard Gothic',
+      'SimSun', 'Sitka', 'Snap ITC', 'Stencil', 'Sylfaen',
+      'Symbol', 'Tahoma', 'Tempus Sans ITC', 'Times New Roman', 'Trebuchet MS',
+      'Tw Cen MT', 'Vladimir Script', 'Webdings', 'Wingdings'
+    ])).slice(0, 100);
     const TEXT_LINE_HEIGHT_RATIO = 1.3;
 
     let isDrawing = false;
@@ -1336,6 +1370,7 @@
     let eraserSize = 20;
     let textColor = '#000000';
     let textFontSize = 32;
+    let textFontFamily = TEXT_FONT_FAMILIES[0];
     let activeTouchEraserPos = null;
     const penPointerSettings = new Map();
     const penPointerStreams = new Map();
@@ -1372,6 +1407,7 @@
     let currentPath = null;
     let lassoPoints = [];
     let isEditingText = false;
+    let textFontChangedWhileEditing = false;
     let editingTextObj = null;
     let editingWorldPos = { x: 0, y: 0 };
     let textEditBeforeSnapshot = null;
@@ -1401,6 +1437,19 @@
     let menuOpenPos = { x: 100, y: 100 };
     let sparkleAnimFrame = null;
     let redrawPending = false;
+
+    TEXT_FONT_FAMILIES.forEach(fontFamily => {
+      const option = document.createElement('option');
+      option.value = fontFamily;
+      option.textContent = fontFamily;
+      option.style.fontFamily = `"${fontFamily}", sans-serif`;
+      textBarFontSelect.appendChild(option);
+    });
+    const systemFontOption = document.createElement('option');
+    systemFontOption.value = '';
+    systemFontOption.textContent = '系統預設';
+    systemFontOption.style.fontFamily = TEXT_FONT_FAMILY;
+    textBarFontSelect.prepend(systemFontOption);
 
     function buildZoomPresetMenu() {
       zoomPresetMenu.innerHTML = '';
@@ -1475,7 +1524,7 @@
       const lineHeight = fontSize * TEXT_LINE_HEIGHT_RATIO;
       const lines = (tObj.text || '').split('\n');
       ctx.save();
-      ctx.font = `${fontSize}px ${TEXT_FONT_FAMILY}`;
+      ctx.font = getTextCanvasFont(fontSize, tObj.fontFamily);
       let maxW = 0;
       lines.forEach(line => {
         maxW = Math.max(maxW, ctx.measureText(line).width);
@@ -1483,6 +1532,14 @@
       ctx.restore();
       tObj.w = Math.max(20, maxW + 10);
       tObj.h = Math.max(lineHeight + 4, lines.length * lineHeight + 4);
+    }
+
+    function getTextCanvasFont(fontSize, fontFamily) {
+      const family = typeof fontFamily === 'string' && fontFamily
+        ? fontFamily
+        : TEXT_FONT_FAMILY;
+      const cssFamily = family.includes(',') ? family : `${JSON.stringify(family)}, sans-serif`;
+      return `${fontSize}px ${cssFamily}`;
     }
 
     function updateTextFloatingBarVisibility() {
@@ -1498,8 +1555,16 @@
         activeCol = selectedTexts[0].color || textColor;
         activeSz = selectedTexts[0].fontSize || textFontSize;
       }
-      textBarSizeRange.value = Math.min(120, Math.max(12, Math.round(activeSz)));
+      textBarSizeRange.value = Math.min(800, Math.max(12, Math.round(activeSz)));
       textBarSizeVal.textContent = Math.round(activeSz) + 'px';
+      const activeFontFamily = isEditingText && editingTextObj
+        ? (editingTextObj.fontFamily || '')
+        : (selectedTexts.length > 0 && currentTool === 'select'
+          ? (selectedTexts[0].fontFamily || '')
+          : textFontFamily);
+      textBarFontSelect.value = TEXT_FONT_FAMILIES.includes(activeFontFamily) || activeFontFamily === ''
+        ? activeFontFamily
+        : '';
       if (/^#[0-9a-fA-F]{6}$/.test(activeCol)) textCustomColorInput.value = activeCol;
       textQuickColors.querySelectorAll('.text-swatch-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.color.toLowerCase() === activeCol.toLowerCase());
@@ -1509,18 +1574,20 @@
     function updateInlineEditorGeometry() {
       if (!isEditingText) return;
       const fontSize = editingTextObj ? editingTextObj.fontSize : textFontSize;
+      const fontFamily = editingTextObj ? editingTextObj.fontFamily : textFontFamily;
       const color = editingTextObj ? editingTextObj.color : textColor;
       const rotation = editingTextObj ? (editingTextObj.rotation || 0) : 0;
       inlineTextEditor.style.left = (viewOffsetX + editingWorldPos.x * viewScale) + 'px';
       inlineTextEditor.style.top = (viewOffsetY + editingWorldPos.y * viewScale) + 'px';
       inlineTextEditor.style.fontSize = Math.max(8, fontSize * viewScale) + 'px';
+      inlineTextEditor.style.fontFamily = fontFamily ? JSON.stringify(fontFamily) : TEXT_FONT_FAMILY;
       inlineTextEditor.style.lineHeight = String(TEXT_LINE_HEIGHT_RATIO);
       inlineTextEditor.style.color = color;
       inlineTextEditor.style.padding = `${2 * viewScale}px ${4 * viewScale}px`;
       inlineTextEditor.style.transform = rotation ? `rotate(${rotation}rad)` : 'none';
       const lines = (inlineTextEditor.value || ' ').split('\n');
       ctx.save();
-      ctx.font = `${fontSize}px ${TEXT_FONT_FAMILY}`;
+      ctx.font = getTextCanvasFont(fontSize, fontFamily);
       let maxW = 0;
       lines.forEach(line => maxW = Math.max(maxW, ctx.measureText(line || ' ').width));
       ctx.restore();
@@ -1534,11 +1601,13 @@
       if (isEditingText) commitInlineTextEditor(false);
       textEditBeforeSnapshot = capturePageState();
       isEditingText = true;
+      textFontChangedWhileEditing = false;
       editingTextObj = existingTextObj;
       if (existingTextObj) {
         editingWorldPos = { x: existingTextObj.x, y: existingTextObj.y };
         textColor = existingTextObj.color || '#000000';
         textFontSize = Math.round(existingTextObj.fontSize || 32);
+        textFontFamily = existingTextObj.fontFamily || '';
         inlineTextEditor.value = existingTextObj.text || '';
       } else {
         editingWorldPos = { x: worldX, y: worldY };
@@ -1564,13 +1633,14 @@
           editingTextObj.text = rawText;
           editingTextObj.color = textColor;
           editingTextObj.fontSize = textFontSize;
+          if (textFontChangedWhileEditing) editingTextObj.fontFamily = textFontFamily;
           measureTextObject(editingTextObj);
         } else {
           texts = texts.filter(t => t !== editingTextObj);
           pages[currentPageIndex].texts = texts;
         }
       } else if (hasContent) {
-        const newTextObj = { text: rawText, x: editingWorldPos.x, y: editingWorldPos.y, fontSize: textFontSize, color: textColor, opacity: 1.0, rotation: 0 };
+        const newTextObj = { text: rawText, x: editingWorldPos.x, y: editingWorldPos.y, fontSize: textFontSize, fontFamily: textFontFamily, color: textColor, opacity: 1.0, rotation: 0 };
         measureTextObject(newTextObj);
         texts.push(newTextObj);
         pages[currentPageIndex].texts = texts;
@@ -1579,6 +1649,7 @@
       if (textEditBeforeSnapshot && !isSamePageState(textEditBeforeSnapshot, capturePageState())) pushHistorySnapshot(textEditBeforeSnapshot);
       textEditBeforeSnapshot = null;
       isEditingText = false;
+      textFontChangedWhileEditing = false;
       editingTextObj = null;
       inlineTextEditor.style.display = 'none';
       inlineTextEditor.value = '';
@@ -1657,6 +1728,7 @@
           type: p.type,
           color: p.color,
           size: p.size,
+          drawScale: p.drawScale || 1,
           opacity: p.opacity !== undefined ? p.opacity : 1.0,
           rotation: p.rotation || 0,
           noStartTaper: !!p.noStartTaper,
@@ -1669,12 +1741,13 @@
           w: img.w,
           h: img.h,
           src: img.src,
+          isOverlay: !!img.isOverlay,
           opacity: img.opacity !== undefined ? img.opacity : 1.0,
           rotation: img.rotation || 0
         })),
         texts: (targetPage.texts || []).map(t => ({
           text: t.text, x: t.x, y: t.y, w: t.w, h: t.h,
-          fontSize: t.fontSize, color: t.color,
+          fontSize: t.fontSize, fontFamily: t.fontFamily, color: t.color,
           opacity: t.opacity !== undefined ? t.opacity : 1.0,
           rotation: t.rotation || 0
         }))
@@ -1693,6 +1766,7 @@
         type: p.type,
         color: p.color,
         size: p.size,
+        drawScale: p.drawScale || 1,
         opacity: p.opacity !== undefined ? p.opacity : 1.0,
         rotation: p.rotation || 0,
         noStartTaper: !!p.noStartTaper,
@@ -1714,13 +1788,14 @@
           w: imgItem.w,
           h: imgItem.h,
           src: imgItem.src,
+          isOverlay: !!imgItem.isOverlay,
           opacity: imgItem.opacity !== undefined ? imgItem.opacity : 1.0,
           rotation: imgItem.rotation || 0
         };
       });
       targetPage.texts = (snapshot.texts || []).map(t => ({
         text: t.text, x: t.x, y: t.y, w: t.w, h: t.h,
-        fontSize: t.fontSize, color: t.color,
+        fontSize: t.fontSize, fontFamily: t.fontFamily, color: t.color,
         opacity: t.opacity !== undefined ? t.opacity : 1.0,
         rotation: t.rotation || 0
       }));
@@ -1857,12 +1932,13 @@
         images: page.images.map(img => ({
           x: img.x, y: img.y, w: img.w, h: img.h,
           src: img.src,
+          isOverlay: !!img.isOverlay,
           opacity: img.opacity !== undefined ? img.opacity : 1.0,
           rotation: img.rotation || 0
         })),
         texts: (page.texts || []).map(t => ({
           text: t.text, x: t.x, y: t.y, w: t.w, h: t.h,
-          fontSize: t.fontSize, color: t.color,
+          fontSize: t.fontSize, fontFamily: t.fontFamily, color: t.color,
           opacity: t.opacity !== undefined ? t.opacity : 1.0,
           rotation: t.rotation || 0
         }))
@@ -1945,6 +2021,9 @@
               type: pathObj.type,
               color: pathObj.color,
               size: pathObj.size,
+              drawScale: Number.isFinite(pathObj.drawScale) && pathObj.drawScale > 0
+                ? pathObj.drawScale
+                : 1,
               opacity: pathObj.opacity !== undefined ? pathObj.opacity : 1.0,
               rotation: pathObj.rotation || 0,
               noStartTaper: !!pathObj.noStartTaper,
@@ -1959,7 +2038,7 @@
             images: [],
             texts: (p.texts || []).map(t => ({
               text: t.text, x: t.x, y: t.y, w: t.w, h: t.h,
-              fontSize: t.fontSize, color: t.color,
+              fontSize: t.fontSize, fontFamily: t.fontFamily, color: t.color,
               opacity: t.opacity !== undefined ? t.opacity : 1.0,
               rotation: t.rotation || 0
             })),
@@ -1986,6 +2065,7 @@
               pages[pIdx].images.push({
                 img: img, x: imgItem.x, y: imgItem.y, w: imgItem.w, h: imgItem.h,
                 src: imgItem.src,
+                isOverlay: !!imgItem.isOverlay,
                 opacity: imgItem.opacity !== undefined ? imgItem.opacity : 1.0,
                 rotation: imgItem.rotation || 0
               });
@@ -2217,17 +2297,23 @@
       if (isPreview && (!Number.isInteger(previewIndex) || previewIndex < 0 || previewIndex >= pages.length)) {
         throw new Error('指定的頁面不存在。');
       }
-      const thumbnailCanvas = document.createElement('canvas');
-      thumbnailCanvas.width = isPreview ? canvas.width : Math.round(192 * renderQualityScale);
-      thumbnailCanvas.height = isPreview ? canvas.height : Math.round(108 * renderQualityScale);
-      const thumbnailContext = thumbnailCanvas.getContext('2d');
-      thumbnailContext.imageSmoothingQuality = 'high';
       const thumbnails = [];
+      let previewWidth = 0;
+      let previewHeight = 0;
 
       try {
         if (wasCompact) {
           document.body.classList.remove('compact');
           initCanvas();
+        }
+        const thumbnailCanvas = document.createElement('canvas');
+        thumbnailCanvas.width = isPreview ? canvas.width : Math.round(192 * renderQualityScale);
+        thumbnailCanvas.height = isPreview ? canvas.height : Math.round(108 * renderQualityScale);
+        const thumbnailContext = thumbnailCanvas.getContext('2d');
+        thumbnailContext.imageSmoothingQuality = 'high';
+        if (isPreview) {
+          previewWidth = canvas.parentElement.clientWidth;
+          previewHeight = canvas.parentElement.clientHeight;
         }
         currentTool = 'pen';
         selectedPaths = [];
@@ -2277,7 +2363,18 @@
         redraw();
       }
 
-      if (isPreview) return { index: previewIndex, thumbnail: thumbnails[0] };
+      if (isPreview) {
+        const previewPage = pages[previewIndex];
+        return {
+          index: previewIndex,
+          thumbnail: thumbnails[0],
+          width: previewWidth,
+          height: previewHeight,
+          viewScale: previewPage.viewScale !== undefined ? previewPage.viewScale : 1,
+          viewOffsetX: previewPage.viewOffsetX !== undefined ? previewPage.viewOffsetX : 0,
+          viewOffsetY: previewPage.viewOffsetY !== undefined ? previewPage.viewOffsetY : 0
+        };
+      }
       return {
         currentPageIndex: previousState.currentPageIndex,
         pages: thumbnails.map((thumbnail, index) => ({
@@ -2303,6 +2400,52 @@
       return createPageOverview();
     }
 
+    async function addPageDrawingFromSettings(drawing) {
+      if (
+        !drawing ||
+        !Number.isInteger(drawing.pageIndex) ||
+        drawing.pageIndex < 0 ||
+        drawing.pageIndex >= pages.length ||
+        typeof drawing.dataUrl !== 'string' ||
+        !/^data:image\/png;base64,/i.test(drawing.dataUrl) ||
+        !['x', 'y', 'width', 'height'].every(key =>
+          typeof drawing[key] === 'number' && Number.isFinite(drawing[key])
+        ) ||
+        drawing.width <= 0 ||
+        drawing.height <= 0
+      ) {
+        throw new Error('無效的頁面繪圖資料。');
+      }
+
+      const img = await new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error('無法載入頁面繪圖。'));
+        image.src = drawing.dataUrl;
+      });
+
+      const page = pages[drawing.pageIndex];
+      recordUndoStep(drawing.pageIndex);
+      imageCache.set(drawing.dataUrl, img);
+      page.images.push({
+        img,
+        x: drawing.x,
+        y: drawing.y,
+        w: drawing.width,
+        h: drawing.height,
+        src: drawing.dataUrl,
+        isOverlay: true,
+        opacity: 1,
+        rotation: 0
+      });
+      if (drawing.pageIndex === currentPageIndex) {
+        images = page.images;
+        redraw();
+      }
+      await saveProgress();
+      return createPageOverview();
+    }
+
     if (window.whiteboardApp) {
       window.whiteboardApp.onPageRequest(async request => {
         try {
@@ -2316,6 +2459,8 @@
             result = await addPageFromSettings();
           } else if (request.action === 'delete') {
             result = await deletePageFromSettings(request.pageIndex);
+          } else if (request.action === 'apply-drawing') {
+            result = await addPageDrawingFromSettings(request);
           } else {
             throw new Error('未知的頁面管理操作。');
           }
@@ -2562,6 +2707,13 @@
         if (!isValidWhiteboardPayload(payload)) {
           throw new Error('檔案格式錯誤或版本不支援。');
         }
+        await progressReady;
+        if (window.whiteboardApp) {
+          await window.whiteboardApp.restoreCanvas();
+          document.body.classList.remove('compact');
+          initCanvas();
+          startSparkleAnimation();
+        }
         restoreProgressPayload(payload);
       } catch (error) {
         console.error('白板檔案載入失敗。', error);
@@ -2571,9 +2723,34 @@
       }
     }
 
+    async function confirmBeforeFileImport() {
+      let response;
+      try {
+        response = window.whiteboardApp
+          ? await window.whiteboardApp.confirmOpenFile()
+          : (confirm('要先儲存目前白板嗎？') ? 0 : 1);
+      } catch (error) {
+        console.error('無法確認開啟檔案前的儲存選項。', error);
+        alert(error.message || '無法確認儲存選項。');
+        return false;
+      }
+
+      if (response === 2) return false;
+      if (response === 1) return true;
+      try {
+        await progressReady;
+        return await saveDrawingFile();
+      } catch (error) {
+        console.error('開啟檔案前無法儲存白板。', error);
+        alert(error.message || '開啟檔案前無法儲存白板。');
+        return false;
+      }
+    }
+
     async function handleIncomingFiles(fileList, dropPos = null, centerOnPage = false) {
       const files = Array.from(fileList || []);
       if (files.length === 0) return;
+      if (!(await confirmBeforeFileImport())) return;
 
       const imageExtRegex = /\.(jpe?g|png|gif|webp|bmp|svg|ico|heic|heif|tiff?)$/i;
       let imgOffset = 0;
@@ -2691,7 +2868,7 @@
     }
 
     function renderPageContent(targetCtx) {
-      images.forEach(imgObj => {
+      const renderImage = imgObj => {
         if (imgObj.img && imgObj.img.complete && imgObj.img.naturalWidth > 0) {
           targetCtx.save();
           targetCtx.globalAlpha = imgObj.opacity !== undefined ? imgObj.opacity : 1.0;
@@ -2708,7 +2885,8 @@
           targetCtx.drawImage(imgObj.img, imgObj.x, imgObj.y, imgObj.w, imgObj.h);
           targetCtx.restore();
         }
-      });
+      };
+      images.filter(imgObj => !imgObj.isOverlay).forEach(renderImage);
 
       (texts || []).forEach(tObj => {
         if (isEditingText && tObj === editingTextObj) return;
@@ -2722,7 +2900,7 @@
         }
         const fontSize = tObj.fontSize || 32;
         const lineHeight = fontSize * TEXT_LINE_HEIGHT_RATIO;
-        targetCtx.font = `${fontSize}px ${TEXT_FONT_FAMILY}`;
+        targetCtx.font = getTextCanvasFont(fontSize, tObj.fontFamily);
         targetCtx.fillStyle = tObj.color || '#000000';
         targetCtx.textBaseline = 'top';
         tObj.text.split('\n').forEach((line, i) => {
@@ -2761,6 +2939,7 @@
         }
         targetCtx.restore();
       });
+      images.filter(imgObj => imgObj.isOverlay).forEach(renderImage);
     }
 
     function redraw() {
@@ -2963,34 +3142,35 @@
       if (n === 1) {
         const pFactor = points[0].p ? (0.4 + points[0].p * 0.8) : 0.42;
         targetCtx.beginPath();
-        targetCtx.arc(points[0].x, points[0].y, Math.max(1, baseSize * pFactor), 0, Math.PI * 2);
+        targetCtx.arc(points[0].x, points[0].y, Math.max(baseSize * 0.1, baseSize * pFactor), 0, Math.PI * 2);
         targetCtx.fillStyle = targetCtx.strokeStyle;
         targetCtx.fill();
         return;
       }
 
       const cumDist = new Array(n).fill(0);
+      const drawScale = options.drawScale || 1;
       for (let i = 1; i < n; i++) {
-        cumDist[i] = cumDist[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+        cumDist[i] = cumDist[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y) * drawScale;
       }
       const totalLen = cumDist[n - 1];
       if (totalLen < 0.5) {
         targetCtx.beginPath();
-        targetCtx.arc(points[0].x, points[0].y, Math.max(1, baseSize * 0.45), 0, Math.PI * 2);
+        targetCtx.arc(points[0].x, points[0].y, Math.max(baseSize * 0.1, baseSize * 0.45), 0, Math.PI * 2);
         targetCtx.fillStyle = targetCtx.strokeStyle;
         targetCtx.fill();
         return;
       }
 
       const rawWidths = new Array(n);
-      const minW = Math.max(1.0, baseSize * 0.24);
-      const maxW = Math.max(minW + 0.5, baseSize * 1.65);
+      const minW = baseSize * 0.24;
+      const maxW = baseSize * 1.65;
 
       let smoothedSpeed = 6.0;
       let smoothedW = baseSize * 0.85;
 
-      const startTaperLen = options.noStartTaper ? 0 : Math.min(baseSize * 2.2, totalLen * 0.22);
-      const endTaperLen = options.noEndTaper ? 0 : Math.min(baseSize * 3.6, totalLen * 0.32);
+      const startTaperLen = options.noStartTaper ? 0 : Math.min(baseSize * drawScale * 2.2, totalLen * 0.22);
+      const endTaperLen = options.noEndTaper ? 0 : Math.min(baseSize * drawScale * 3.6, totalLen * 0.32);
 
       for (let i = 0; i < n; i++) {
         if (i > 0) {
@@ -3024,7 +3204,7 @@
           taper *= 0.22 + 0.78 * Math.pow(u, 1.45);
         }
 
-        rawWidths[i] = Math.max(0.8, smoothedW * taper);
+        rawWidths[i] = Math.max(baseSize * 0.1, smoothedW * taper);
       }
 
       function strokeLinearVar(p0, p1, w0, w1) {
@@ -3307,11 +3487,12 @@
       selectedPaths.forEach(p => { if (p.rotation) bakePathRotation(p); });
       clipboard.paths = JSON.parse(JSON.stringify(selectedPaths));
       clipboard.images = selectedImages.map(img => ({
-        x: img.x, y: img.y, w: img.w, h: img.h, src: img.src, opacity: img.opacity, rotation: img.rotation || 0
+        x: img.x, y: img.y, w: img.w, h: img.h, src: img.src, isOverlay: !!img.isOverlay,
+        opacity: img.opacity, rotation: img.rotation || 0
       }));
       clipboard.texts = selectedTexts.map(t => ({
         text: t.text, x: t.x, y: t.y, w: t.w, h: t.h,
-        fontSize: t.fontSize, color: t.color,
+        fontSize: t.fontSize, fontFamily: t.fontFamily, color: t.color,
         opacity: t.opacity !== undefined ? t.opacity : 1.0,
         rotation: t.rotation || 0
       }));
@@ -3357,6 +3538,7 @@
           w: item.w,
           h: item.h,
           src: item.src,
+          isOverlay: !!item.isOverlay,
           opacity: item.opacity !== undefined ? item.opacity : 1.0,
           rotation: item.rotation || 0
         };
@@ -3372,6 +3554,7 @@
           w: item.w,
           h: item.h,
           fontSize: item.fontSize,
+          fontFamily: item.fontFamily,
           color: item.color,
           opacity: item.opacity !== undefined ? item.opacity : 1.0,
           rotation: item.rotation || 0
@@ -3421,7 +3604,7 @@
         const origCenterY = t.origY + t.origH / 2;
         const centerX = anchorX + (origCenterX - anchorX) * scaleX;
         const centerY = anchorY + (origCenterY - anchorY) * scaleY;
-        t.fontSize = Math.min(120, Math.max(12, t.origFontSize * fontScale));
+        t.fontSize = Math.min(800, Math.max(12, t.origFontSize * fontScale));
         measureTextObject(t);
         t.x = centerX - t.w / 2;
         t.y = centerY - t.h / 2;
@@ -3868,6 +4051,16 @@
     });
     
     window.addEventListener('pointerdown', (e) => {
+      if (
+        currentTool === 'text' &&
+        !textFloatingBar.contains(e.target) &&
+        !inlineTextEditor.contains(e.target) &&
+        !canvas.contains(e.target) &&
+        !textToolBtn.contains(e.target)
+      ) {
+        if (isEditingText) commitInlineTextEditor(false);
+        setPenType(penType);
+      }
       if (!penDropdown.contains(e.target)) penDropdown.classList.remove('show-sub');
       if (!eraserDropdown.contains(e.target)) eraserDropdown.classList.remove('show-sub');
       if (!zoomDropdown.contains(e.target)) zoomDropdown.classList.remove('show-sub');
@@ -3964,7 +4157,9 @@
       } else {
         syncAdvancedPanelForTool();
       }
-      selectedPaths = []; selectedImages = []; selectedTexts = []; groupBounds = null; origGroupBounds = null; redraw();
+      selectedPaths = []; selectedImages = []; selectedTexts = []; groupBounds = null; origGroupBounds = null;
+      updateTextFloatingBarVisibility();
+      redraw();
     }
     document.getElementById('typeNormal').addEventListener('click', (e) => { e.stopPropagation(); setPenType('normal'); penDropdown.classList.remove('show-sub'); });
     document.getElementById('typeSoft').addEventListener('click', (e) => { e.stopPropagation(); setPenType('soft'); penDropdown.classList.remove('show-sub'); });
@@ -3986,7 +4181,9 @@
       } else {
         syncAdvancedPanelForTool();
       }
-      selectedPaths = []; selectedImages = []; selectedTexts = []; groupBounds = null; origGroupBounds = null; redraw();
+      selectedPaths = []; selectedImages = []; selectedTexts = []; groupBounds = null; origGroupBounds = null;
+      updateTextFloatingBarVisibility();
+      redraw();
     }
     document.getElementById('eraseNormal').addEventListener('click', (e) => { e.stopPropagation(); setEraserType('normal'); eraserDropdown.classList.remove('show-sub'); });
     document.getElementById('eraseObject').addEventListener('click', (e) => { e.stopPropagation(); setEraserType('object'); eraserDropdown.classList.remove('show-sub'); });
@@ -4040,7 +4237,7 @@
     }
 
     function applyTextFontSizeChange(newSize) {
-      const clamped = Math.min(120, Math.max(12, Math.round(newSize)));
+      const clamped = Math.min(800, Math.max(12, Math.round(newSize)));
       textFontSize = clamped;
       if (isEditingText) {
         if (editingTextObj) editingTextObj.fontSize = clamped;
@@ -4059,11 +4256,37 @@
       updateTextFloatingBarVisibility();
     }
 
+    function applyTextFontFamilyChange(newFamily) {
+      if (newFamily !== '' && !TEXT_FONT_FAMILIES.includes(newFamily)) {
+        throw new Error('不支援此文字字體。');
+      }
+      textFontFamily = newFamily;
+      if (isEditingText) {
+        textFontChangedWhileEditing = true;
+        if (editingTextObj) {
+          editingTextObj.fontFamily = newFamily;
+          measureTextObject(editingTextObj);
+        }
+        updateInlineEditorGeometry();
+      } else if (selectedTexts.length > 0) {
+        recordUndoStep();
+        selectedTexts.forEach(t => {
+          t.fontFamily = newFamily;
+          measureTextObject(t);
+        });
+        updateGroupBounds();
+        pages[currentPageIndex].texts = texts;
+        redraw();
+        saveProgress();
+      }
+      updateTextFloatingBarVisibility();
+    }
+
     function adjustSelectedTextFontSize(delta) {
       if (selectedTexts.length === 0) return;
       recordUndoStep();
       selectedTexts.forEach(t => {
-        t.fontSize = Math.min(120, Math.max(12, Math.round((t.fontSize || 32) + delta)));
+        t.fontSize = Math.min(800, Math.max(12, Math.round((t.fontSize || 32) + delta)));
         measureTextObject(t);
       });
       textFontSize = selectedTexts[0].fontSize;
@@ -4092,6 +4315,7 @@
     });
     textCustomColorInput.addEventListener('input', e => applyTextColorChange(e.target.value));
     textBarSizeRange.addEventListener('input', e => applyTextFontSizeChange(parseInt(e.target.value, 10)));
+    textBarFontSelect.addEventListener('change', e => applyTextFontFamilyChange(e.target.value));
     textSizeDecBtn.addEventListener('click', e => { e.stopPropagation(); applyTextFontSizeChange(textFontSize - 4); });
     textSizeIncBtn.addEventListener('click', e => { e.stopPropagation(); applyTextFontSizeChange(textFontSize + 4); });
     textConfirmBtn.addEventListener('click', e => { e.stopPropagation(); commitInlineTextEditor(false); });
@@ -4472,7 +4696,7 @@
         pendingHistorySnapshot = capturePageState();
         if (currentTool === 'pen') {
           const stampedPos = { x: pos.x, y: pos.y, t: performance.now(), p: pos.p };
-          currentPath = { type: penType, color: currentColor, size: parseInt(sizeRange.value), points: [stampedPos], opacity: 1.0, rotation: 0, noStartTaper: false, noEndTaper: false };
+          currentPath = { type: penType, color: currentColor, size: parseInt(sizeRange.value) / viewScale, drawScale: viewScale, points: [stampedPos], opacity: 1.0, rotation: 0, noStartTaper: false, noEndTaper: false };
           paths.push(currentPath); pages[currentPageIndex].paths = paths; scheduleRedraw();
         } else if (currentTool === 'eraser' && eraserType === 'lasso') { lassoPoints = [pos]; scheduleRedraw(); }
         else if (currentTool === 'eraser' && eraserType === 'object') { lastObjectEraserPos = pos; eraseObjectAt(pos, pos); }
@@ -5314,6 +5538,7 @@
               type: p.type,
               color: p.color,
               size: p.size,
+              drawScale: p.drawScale || 1,
               opacity: p.opacity,
               rotation: 0,
               noStartTaper: segStartCut,

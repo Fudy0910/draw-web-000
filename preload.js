@@ -9,8 +9,10 @@ contextBridge.exposeInMainWorld('whiteboardCapture', {
 contextBridge.exposeInMainWorld('whiteboardApp', {
   hideToTray: () => ipcRenderer.invoke('app:hide-to-tray'),
   confirmClose: () => ipcRenderer.invoke('app:confirm-close'),
+  confirmOpenFile: () => ipcRenderer.invoke('app:confirm-open-file'),
   minimizeToCorner: () => ipcRenderer.invoke('app:minimize-to-corner'),
   restoreCanvas: () => ipcRenderer.invoke('app:restore-canvas'),
+  savePageDrawing: drawing => ipcRenderer.invoke('app:save-page-drawing', drawing),
   saveWhiteboardFile: content => ipcRenderer.invoke('file:save-whiteboard', content),
   getToolbarSettings: () => ipcRenderer.invoke('app:get-toolbar-settings'),
   saveToolbarSettings: settings => ipcRenderer.invoke('app:save-toolbar-settings', settings),
