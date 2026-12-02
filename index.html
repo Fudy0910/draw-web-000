@@ -716,6 +716,7 @@
           <button type="button" id="menuTextSizeInc" title="放大文字">＋</button>
         </div>
         <button id="menuOpacity">透明度 👁️</button>
+        <button id="menuLock">🔒 鎖定</button>
         <button id="menuDelete" style="color:red;">🗑️ 刪除</button>
 
         <div id="opacitySubPanel">
@@ -1254,7 +1255,7 @@
         initCanvas();
         startSparkleAnimation();
         restored = true;
-        await placeScreenshotOnNextPage(screenshot, 1, 1, true);
+        await placeScreenshotOnNextPage(screenshot, 1, 1, true, true);
       } catch (error) {
         console.error('無法擷取全螢幕。', error);
         if (!restored) {
@@ -1733,6 +1734,7 @@
           rotation: p.rotation || 0,
           noStartTaper: !!p.noStartTaper,
           noEndTaper: !!p.noEndTaper,
+          locked: !!p.locked,
           points: p.points.map(pt => ({ x: pt.x, y: pt.y, t: pt.t, p: pt.p }))
         })),
         images: targetPage.images.map(img => ({
@@ -1743,13 +1745,16 @@
           src: img.src,
           isOverlay: !!img.isOverlay,
           opacity: img.opacity !== undefined ? img.opacity : 1.0,
-          rotation: img.rotation || 0
+          rotation: img.rotation || 0,
+          locked: !!img.locked,
+          lockFixed: !!img.lockFixed
         })),
         texts: (targetPage.texts || []).map(t => ({
           text: t.text, x: t.x, y: t.y, w: t.w, h: t.h,
           fontSize: t.fontSize, fontFamily: t.fontFamily, color: t.color,
           opacity: t.opacity !== undefined ? t.opacity : 1.0,
-          rotation: t.rotation || 0
+          rotation: t.rotation || 0,
+          locked: !!t.locked
         }))
       };
     }
@@ -1771,6 +1776,7 @@
         rotation: p.rotation || 0,
         noStartTaper: !!p.noStartTaper,
         noEndTaper: !!p.noEndTaper,
+        locked: !!p.locked,
         points: p.points.map(pt => ({ x: pt.x, y: pt.y, t: pt.t, p: pt.p }))
       }));
 
@@ -1790,14 +1796,16 @@
           src: imgItem.src,
           isOverlay: !!imgItem.isOverlay,
           opacity: imgItem.opacity !== undefined ? imgItem.opacity : 1.0,
-          rotation: imgItem.rotation || 0
+          rotation: imgItem.rotation || 0,
+          locked: !!imgItem.locked
         };
       });
       targetPage.texts = (snapshot.texts || []).map(t => ({
         text: t.text, x: t.x, y: t.y, w: t.w, h: t.h,
         fontSize: t.fontSize, fontFamily: t.fontFamily, color: t.color,
         opacity: t.opacity !== undefined ? t.opacity : 1.0,
-        rotation: t.rotation || 0
+        rotation: t.rotation || 0,
+        locked: !!t.locked
       }));
 
       if (pageIdx === currentPageIndex) {
@@ -1934,13 +1942,16 @@
           src: img.src,
           isOverlay: !!img.isOverlay,
           opacity: img.opacity !== undefined ? img.opacity : 1.0,
-          rotation: img.rotation || 0
+          rotation: img.rotation || 0,
+          locked: !!img.locked,
+          lockFixed: !!img.lockFixed
         })),
         texts: (page.texts || []).map(t => ({
           text: t.text, x: t.x, y: t.y, w: t.w, h: t.h,
           fontSize: t.fontSize, fontFamily: t.fontFamily, color: t.color,
           opacity: t.opacity !== undefined ? t.opacity : 1.0,
-          rotation: t.rotation || 0
+          rotation: t.rotation || 0,
+          locked: !!t.locked
         }))
       }));
 
@@ -2028,6 +2039,7 @@
               rotation: pathObj.rotation || 0,
               noStartTaper: !!pathObj.noStartTaper,
               noEndTaper: !!pathObj.noEndTaper,
+              locked: !!pathObj.locked,
               points: (pathObj.points || []).map(pt => ({ x: pt.x, y: pt.y, t: pt.t, p: pt.p }))
             };
             if (copy.rotation) bakePathRotation(copy);
@@ -2040,7 +2052,8 @@
               text: t.text, x: t.x, y: t.y, w: t.w, h: t.h,
               fontSize: t.fontSize, fontFamily: t.fontFamily, color: t.color,
               opacity: t.opacity !== undefined ? t.opacity : 1.0,
-              rotation: t.rotation || 0
+              rotation: t.rotation || 0,
+              locked: !!t.locked
             })),
             undoStack: [],
             redoStack: [],
@@ -2067,7 +2080,9 @@
                 src: imgItem.src,
                 isOverlay: !!imgItem.isOverlay,
                 opacity: imgItem.opacity !== undefined ? imgItem.opacity : 1.0,
-                rotation: imgItem.rotation || 0
+                rotation: imgItem.rotation || 0,
+                locked: !!imgItem.locked,
+                lockFixed: !!imgItem.lockFixed
               });
               if (img.complete && pIdx === currentPageIndex) redraw();
             });
@@ -2466,7 +2481,7 @@
       return { w, h, cw, ch };
     }
 
-    function placeDataUrlOnPage(pageIdx, dataUrl, dropPos, offsetIdx = 0, centerOnPage = false, recordUndo = true, ignoreViewScale = false, maxRatioW = 0.80, maxRatioH = 0.86, stretchToCanvas = false) {
+    function placeDataUrlOnPage(pageIdx, dataUrl, dropPos, offsetIdx = 0, centerOnPage = false, recordUndo = true, ignoreViewScale = false, maxRatioW = 0.80, maxRatioH = 0.86, stretchToCanvas = false, locked = false) {
       return new Promise((resolve) => {
         const img = new Image();
         img.onload = () => {
@@ -2504,7 +2519,9 @@
             h: h,
             src: dataUrl,
             opacity: 1.0,
-            rotation: 0
+            rotation: 0,
+            locked: !!locked,
+            lockFixed: !!locked
           });
 
           if (pageIdx === currentPageIndex) {
@@ -2518,14 +2535,14 @@
       });
     }
 
-    async function placeScreenshotOnNextPage(dataUrl, maxRatioW = 0.80, maxRatioH = 0.86, stretchToCanvas = false) {
+    async function placeScreenshotOnNextPage(dataUrl, maxRatioW = 0.80, maxRatioH = 0.86, stretchToCanvas = false, locked = false) {
       const pageIdx = currentPageIndex + 1;
       pages.splice(pageIdx, 0, {
         paths: [], images: [], texts: [], undoStack: [], redoStack: [],
         viewScale: 1.0, viewOffsetX: 0, viewOffsetY: 0
       });
       switchPage(pageIdx);
-      await placeDataUrlOnPage(pageIdx, dataUrl, null, 0, true, true, false, maxRatioW, maxRatioH, stretchToCanvas);
+      await placeDataUrlOnPage(pageIdx, dataUrl, null, 0, true, true, false, maxRatioW, maxRatioH, stretchToCanvas, locked);
       await saveProgress();
     }
 
@@ -2905,9 +2922,10 @@
         } else if (groupBounds && (selectedPaths.length > 0 || selectedImages.length > 0 || selectedTexts.length > 0)) {
           const invS = 1 / viewScale;
           const isRotating = interactionState === 'rotating';
+          const showHandles = !isRotating && !hasLockedSelection();
           ctx.save();
           ctx.strokeStyle = '#007bff'; ctx.lineWidth = 2 * invS; ctx.setLineDash([4 * invS, 4 * invS]);
-          if (!isRotating) {
+          if (showHandles) {
             ctx.strokeRect(groupBounds.x, groupBounds.y, groupBounds.w, groupBounds.h);
           }
 
@@ -2916,14 +2934,13 @@
 
           const rotationHandle = getRotationHandlePosition();
           const rotX = rotationHandle.x, rotY = rotationHandle.y;
-          if (!isRotating) {
+          if (showHandles) {
             ctx.beginPath(); ctx.moveTo(rotX, groupBounds.y); ctx.lineTo(rotX, rotY);
             ctx.strokeStyle = '#007bff'; ctx.lineWidth = 1.5 * invS; ctx.stroke();
+            ctx.fillStyle = '#28a745'; ctx.beginPath(); ctx.arc(rotX, rotY, 7 * invS, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
           }
-          ctx.fillStyle = '#28a745'; ctx.beginPath(); ctx.arc(rotX, rotY, 7 * invS, 0, Math.PI * 2); ctx.fill();
-          if (!isRotating) ctx.stroke();
 
-          if (!isRotating) {
+          if (showHandles) {
             const nX = groupBounds.x + groupBounds.w / 2, nY = groupBounds.y;
             const sX = groupBounds.x + groupBounds.w / 2, sY = groupBounds.y + groupBounds.h;
             ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#007bff'; ctx.lineWidth = 2 * invS;
@@ -3353,7 +3370,24 @@
       groupBounds = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
     }
 
-    iconDropdownBtn.addEventListener('click', (e) => { e.stopPropagation(); objectMenu.classList.toggle('show'); });
+    iconDropdownBtn.addEventListener('click', (e) => { e.stopPropagation(); objectMenu.classList.toggle('show'); updateLockMenuLabel(); });
+    function updateLockMenuLabel() {
+      const btn = document.getElementById('menuLock');
+      if (hasFixedSelection()) btn.textContent = '🔒 已固定';
+      else btn.textContent = hasLockedSelection() ? '🔓 解鎖' : '🔒 鎖定';
+    }
+    document.getElementById('menuLock').addEventListener('click', () => {
+      if (hasFixedSelection()) return;
+      const lock = !hasLockedSelection();
+      recordUndoStep();
+      selectedPaths.forEach(p => p.locked = lock);
+      selectedImages.forEach(img => img.locked = lock);
+      selectedTexts.forEach(t => t.locked = lock);
+      pages[currentPageIndex].paths = paths; pages[currentPageIndex].images = images; pages[currentPageIndex].texts = texts;
+      interactionState = null;
+      redraw(); saveProgress();
+      objectMenu.classList.remove('show'); opacitySubPanel.classList.remove('show');
+    });
     menuOpacity.addEventListener('click', (e) => {
       e.stopPropagation(); opacitySubPanel.classList.toggle('show');
       let curOp = 1.0;
@@ -4538,9 +4572,17 @@
       return null;
     }
 
+    function hasLockedSelection() {
+      return selectedPaths.some(p => p.locked) || selectedImages.some(i => i.locked) || selectedTexts.some(t => t.locked);
+    }
+
+    function hasFixedSelection() {
+      return selectedImages.some(i => i.lockFixed);
+    }
+
     function updateSelectCursor(pos) {
       if (currentTool !== 'select' || interactionState) return;
-      if (groupBounds) {
+      if (groupBounds && !hasLockedSelection()) {
         const handle = hitTestHandle(pos);
         if (handle === 'rotating') { canvas.style.cursor = 'grab'; return; }
         if (handle === 'resizing-sw') { canvas.style.cursor = 'nesw-resize'; return; }
@@ -4582,7 +4624,7 @@
         return;
       }
       if (currentTool === 'select') {
-        if (groupBounds) {
+        if (groupBounds && !hasLockedSelection()) {
           const handle = hitTestHandle(pos);
           if (handle) {
             pendingHistorySnapshot = capturePageState();
@@ -4617,9 +4659,10 @@
           selectedPaths = hit.type === 'path' ? [hit.obj] : [];
           selectedImages = hit.type === 'image' ? [hit.obj] : [];
           selectedTexts = hit.type === 'text' ? [hit.obj] : [];
-          updateGroupBounds(); prepareTransformBackup(); interactionState = 'dragging';
+          updateGroupBounds(); prepareTransformBackup();
+          interactionState = hasLockedSelection() ? null : 'dragging';
           dragStartX = pos.x; dragStartY = pos.y;
-          canvas.style.cursor = 'move';
+          canvas.style.cursor = interactionState ? 'move' : 'default';
           objectMenu.classList.remove('show'); opacitySubPanel.classList.remove('show'); redraw(); return;
         }
         isSelecting = true; selectStartX = pos.x; selectStartY = pos.y;
