@@ -1313,6 +1313,18 @@
       550, 600, 650, 700, 750, 800, 850, 900, 950, 10000
     ];
     const TEXT_FONT_FAMILY = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    const TEXT_FONT_FAMILIES_TC = [
+      'PMingLiU', 'PMingLiU-ExtB', 'MingLiU-ExtB', 'MingLiU_HKSCS', 'MingLiU_HKSCS-ExtB',
+      'DFKai-SB', 'BiauKai', 'KaiTi', 'Microsoft JhengHei UI', 'Microsoft JhengHei Light',
+      'Microsoft JhengHei UI Light', 'Noto Sans TC', 'Noto Serif TC', 'Noto Sans CJK TC', 'Noto Serif CJK TC',
+      'Noto Sans TC Black', 'Noto Sans TC Bold', 'Noto Sans TC Light', 'Noto Serif TC Bold', 'Noto Serif TC Light',
+      'PingFang TC', 'Heiti TC', 'Songti TC', 'Kaiti TC', 'Hannotate TC',
+      'Hanzipen TC', 'Baoli TC', 'Yuanti TC', 'Libian TC', 'Weibei TC',
+      'Xingkai TC', 'Wawati TC', 'Yuppy TC', 'Lantinghei TC', 'STHeiti',
+      'STKaiti', '華康正黑體', '華康中黑體', '華康宋體', '華康楷書體',
+      '華康隸書體', '華康魏碑體', '華康行書體', '華康儷楷書', '華康海報體',
+      '華康少女文字', '華康娃娃體', '華康POP1體', '華康雅風體', '華康細明體'
+    ];
     const TEXT_FONT_FAMILIES = Array.from(new Set([
       'Arial', 'Arial Black', 'Arial Narrow', 'Arial Rounded MT Bold', 'Bahnschrift',
       'Calibri', 'Cambria', 'Candara', 'Comic Sans MS', 'Consolas',
@@ -1344,7 +1356,7 @@
       'SimSun', 'Sitka', 'Snap ITC', 'Stencil', 'Sylfaen',
       'Symbol', 'Tahoma', 'Tempus Sans ITC', 'Times New Roman', 'Trebuchet MS',
       'Tw Cen MT', 'Vladimir Script', 'Webdings', 'Wingdings'
-    ])).slice(0, 100);
+    ])).slice(0, 100).concat(TEXT_FONT_FAMILIES_TC);
     const TEXT_LINE_HEIGHT_RATIO = 1.3;
 
     let isDrawing = false;
@@ -1451,6 +1463,27 @@
     systemFontOption.textContent = '系統預設';
     systemFontOption.style.fontFamily = TEXT_FONT_FAMILY;
     textBarFontSelect.prepend(systemFontOption);
+
+    const loadedDownloadedFontFamilies = new Set();
+    async function loadDownloadedFonts() {
+      if (!window.whiteboardApp) return;
+      const fonts = await window.whiteboardApp.listDownloadableFonts();
+      for (const font of fonts) {
+        if (!font.installed || loadedDownloadedFontFamilies.has(font.family)) continue;
+        loadedDownloadedFontFamilies.add(font.family);
+        const style = document.createElement('style');
+        style.textContent = font.css;
+        document.head.appendChild(style);
+        const option = document.createElement('option');
+        option.value = font.family;
+        option.textContent = `${font.family}（已下載）`;
+        option.style.fontFamily = `"${font.family}", sans-serif`;
+        textBarFontSelect.appendChild(option);
+        document.fonts.load(`32px "${font.family}"`).then(() => scheduleRedraw());
+      }
+    }
+    loadDownloadedFonts();
+    window.addEventListener('focus', loadDownloadedFonts);
 
     function buildZoomPresetMenu() {
       zoomPresetMenu.innerHTML = '';

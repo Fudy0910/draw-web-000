@@ -103,6 +103,7 @@
     <nav class="settings-tabs" aria-label="設定分類">
       <button class="settings-tab active" type="button" data-panel="toolbarPanel" aria-selected="true">工具列</button>
       <button class="settings-tab" type="button" data-panel="pagePanel" aria-selected="false">頁面設定</button>
+      <button class="settings-tab" type="button" data-panel="fontPanel" aria-selected="false">字體下載</button>
     </nav>
     <section id="toolbarPanel">
       <p>勾選工具以顯示，使用上下按鈕調整排列順序。設定會自動儲存。</p>
@@ -116,6 +117,11 @@
       </div>
       <div id="pageList" aria-live="polite"></div>
       <p id="pageSettingsStatus" role="status" aria-live="polite"></p>
+    </section>
+    <section id="fontPanel" hidden>
+      <p>下載繁體中文字體後，即可在文字工具的字體清單中選用。下載完成後請重新開啟白板。</p>
+      <div id="fontList" class="settings-list"></div>
+      <p id="fontSettingsStatus" role="status" aria-live="polite"></p>
     </section>
   </main>
   <div id="pagePreview" hidden>
@@ -374,12 +380,48 @@
           item.classList.toggle('active', selected);
           item.setAttribute('aria-selected', String(selected));
         });
-        const showPages = tab.dataset.panel === 'pagePanel';
-        document.getElementById('toolbarPanel').hidden = showPages;
-        document.getElementById('pagePanel').hidden = !showPages;
-        if (showPages && !pageOverview) loadPages();
+        const activePanel = tab.dataset.panel;
+        ['toolbarPanel', 'pagePanel', 'fontPanel'].forEach(panelId => {
+          document.getElementById(panelId).hidden = panelId !== activePanel;
+        });
+        if (activePanel === 'pagePanel' && !pageOverview) loadPages();
+        if (activePanel === 'fontPanel') loadFonts();
       });
     });
+
+    async function loadFonts() {
+      const fonts = await window.whiteboardApp.listDownloadableFonts();
+      const fontList = document.getElementById('fontList');
+      fontList.innerHTML = '';
+      fonts.forEach(font => {
+        const row = document.createElement('div');
+        row.className = 'settings-row';
+        const label = document.createElement('span');
+        label.className = 'settings-row-label';
+        label.textContent = font.family;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = font.installed ? '已下載' : '下載';
+        button.disabled = font.installed;
+        button.addEventListener('click', () => downloadFont(font, button));
+        row.append(label, button);
+        fontList.appendChild(row);
+      });
+    }
+
+    async function downloadFont(font, button) {
+      const status = document.getElementById('fontSettingsStatus');
+      button.disabled = true;
+      button.textContent = '下載中…';
+      status.textContent = `正在下載 ${font.family}，請稍候…`;
+      try {
+        await window.whiteboardApp.downloadFont(font.id);
+        status.textContent = `${font.family} 已下載完成。`;
+      } catch (error) {
+        status.textContent = `下載失敗：${error.message}`;
+      }
+      await loadFonts();
+    }
 
     function isPagePreviewOpen() {
       return !pagePreview.hidden;

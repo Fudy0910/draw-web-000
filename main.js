@@ -1,6 +1,7 @@
 const { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, screen, shell, Tray } = require('electron');
 const path = require('path');
 const fs = require('fs/promises');
+const { pathToFileURL } = require('url');
 const packageMetadata = require('./package.json');
 
 let mainWindow = null;
@@ -177,6 +178,68 @@ ipcMain.handle('app:save-toolbar-settings', async (_event, settings) => {
     mainWindow.webContents.send('app:toolbar-settings-updated', normalizedSettings);
   }
   return normalizedSettings;
+});
+
+const DOWNLOADABLE_FONTS = [
+  { id: 'noto-sans-tc', family: 'Noto Sans TC', cssUrl: 'https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap' },
+  { id: 'noto-serif-tc', family: 'Noto Serif TC', cssUrl: 'https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&display=swap' },
+  { id: 'lxgw-wenkai-tc', family: 'LXGW WenKai TC', cssUrl: 'https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap' },
+  { id: 'huninn', family: 'Huninn', cssUrl: 'https://fonts.googleapis.com/css2?family=Huninn&display=swap' }
+];
+const FONT_CSS_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+const FONT_CSS_FILE_NAME = 'font.css';
+const FONT_URL_PATTERN = /url\((https:\/\/[^)]+)\)/g;
+
+function getDownloadedFontsDir() {
+  return path.join(app.getPath('userData'), 'downloaded-fonts');
+}
+
+function getDownloadableFont(id) {
+  const font = DOWNLOADABLE_FONTS.find(item => item.id === id);
+  if (!font) throw new Error('無效的字體。');
+  return font;
+}
+
+async function readInstalledFontCss(font) {
+  try {
+    return await fs.readFile(path.join(getDownloadedFontsDir(), font.id, FONT_CSS_FILE_NAME), 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+ipcMain.handle('fonts:list', async () => Promise.all(DOWNLOADABLE_FONTS.map(async font => {
+  const css = await readInstalledFontCss(font);
+  return { id: font.id, family: font.family, installed: css !== null, css };
+})));
+
+ipcMain.handle('fonts:download', async (_event, id) => {
+  const font = getDownloadableFont(id);
+  const response = await fetch(font.cssUrl, { headers: { 'User-Agent': FONT_CSS_USER_AGENT } });
+  if (!response.ok) throw new Error(`無法取得字體資訊（HTTP ${response.status}）。`);
+  const css = await response.text();
+
+  const fontUrls = [...new Set([...css.matchAll(FONT_URL_PATTERN)].map(match => match[1]))];
+  const fontDir = path.join(getDownloadedFontsDir(), font.id);
+  await fs.rm(fontDir, { recursive: true, force: true });
+  await fs.mkdir(fontDir, { recursive: true });
+
+  const localUrls = new Map();
+  const concurrency = 8;
+  for (let start = 0; start < fontUrls.length; start += concurrency) {
+    await Promise.all(fontUrls.slice(start, start + concurrency).map(async (url, offset) => {
+      const fileResponse = await fetch(url);
+      if (!fileResponse.ok) throw new Error(`字體檔案下載失敗（HTTP ${fileResponse.status}）。`);
+      const filePath = path.join(fontDir, `${start + offset}.woff2`);
+      await fs.writeFile(filePath, Buffer.from(await fileResponse.arrayBuffer()));
+      localUrls.set(url, pathToFileURL(filePath).href);
+    }));
+  }
+
+  const localCss = css.replace(FONT_URL_PATTERN, (_match, url) => `url(${localUrls.get(url)})`);
+  await fs.writeFile(path.join(fontDir, FONT_CSS_FILE_NAME), localCss, 'utf8');
+  return { id: font.id, family: font.family, installed: true };
 });
 
 function requestPageRenderer(action, data = {}) {

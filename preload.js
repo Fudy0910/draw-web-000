@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('whiteboardApp', {
   addPage: () => ipcRenderer.invoke('app:add-page'),
   deletePage: pageIndex => ipcRenderer.invoke('app:delete-page', pageIndex),
   getPagePreview: pageIndex => ipcRenderer.invoke('app:get-page-preview', pageIndex),
+  listDownloadableFonts: () => ipcRenderer.invoke('fonts:list'),
+  downloadFont: id => ipcRenderer.invoke('fonts:download', id),
   onMiniBackground: callback => {
     const listener = (_event, isDark) => callback(isDark);
     ipcRenderer.on('mini:background', listener);
