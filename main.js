@@ -1,5 +1,6 @@
 const { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, screen, shell, Tray } = require('electron');
 const path = require('path');
+const { spawn } = require('child_process');
 const fs = require('fs/promises');
 const packageMetadata = require('./package.json');
 
@@ -19,6 +20,120 @@ const hasSingleInstanceLock = app.requestSingleInstanceLock();
 const MINI_WIDTH = 52;
 const MINI_HEIGHT = 96;
 const MINI_MARGIN = 12;
+const MINI_PRESENTATION_HEIGHT = 210;
+const MINI_MAX_HEIGHT = 240;
+const PRESENTATION_KEYS = new Set(['prev', 'next', 'esc']);
+// 常駐的 PowerShell 程序：偵測前景的放映視窗（PowerPoint 投影片放映、瀏覽器全螢幕簡報等），並送出翻頁／結束按鍵。
+const PRESENTATION_HELPER_SCRIPT = String.raw`
+$ErrorActionPreference = 'SilentlyContinue'
+Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+public class WinInfo { public string Cls; public string Title; public uint Pid; public bool Covers; public bool Zoomed; public bool Busy; }
+public static class Win32 {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+  [StructLayout(LayoutKind.Sequential)] public struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public int dwFlags; }
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
+  [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO i);
+  [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+  [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+
+  static string ClassOf(IntPtr h) { var sb = new StringBuilder(256); GetClassName(h, sb, 256); return sb.ToString(); }
+
+  public static List<IntPtr> VisibleWindowsOfClass(string cls) {
+    var list = new List<IntPtr>();
+    EnumWindows((h, l) => { if (IsWindowVisible(h) && ClassOf(h) == cls) list.Add(h); return true; }, IntPtr.Zero);
+    return list;
+  }
+
+  public static WinInfo Info(IntPtr h) {
+    RECT r;
+    if (h == IntPtr.Zero || !GetWindowRect(h, out r)) return null;
+    var title = new StringBuilder(512); GetWindowText(h, title, 512);
+    uint pid; GetWindowThreadProcessId(h, out pid);
+    bool covers = false;
+    IntPtr mon = MonitorFromWindow(h, 2);
+    var mi = new MONITORINFO(); mi.cbSize = Marshal.SizeOf(typeof(MONITORINFO));
+    if (mon != IntPtr.Zero && GetMonitorInfo(mon, ref mi)) {
+      covers = r.Left <= mi.rcMonitor.Left + 4 && r.Top <= mi.rcMonitor.Top + 4 && r.Right >= mi.rcMonitor.Right - 4 && r.Bottom >= mi.rcMonitor.Bottom - 4;
+    }
+    int state;
+    bool busy = SHQueryUserNotificationState(out state) == 0 && (state == 2 || state == 3 || state == 4);
+    return new WinInfo { Cls = ClassOf(h), Title = title.ToString(), Pid = pid, Covers = covers, Zoomed = IsZoomed(h), Busy = busy };
+  }
+
+  public static void SendKey(IntPtr target, byte vk) {
+    if (GetForegroundWindow() != target) {
+      if (IsIconic(target)) ShowWindow(target, 9);
+      keybd_event(0x12, 0, 0, UIntPtr.Zero);
+      keybd_event(0x12, 0, 2, UIntPtr.Zero);
+      SetForegroundWindow(target);
+      System.Threading.Thread.Sleep(120);
+    }
+    keybd_event(vk, 0, 1, UIntPtr.Zero);
+    keybd_event(vk, 0, 3, UIntPtr.Zero);
+  }
+}
+'@
+
+$browsers = 'chrome','msedge','firefox','brave','opera','vivaldi','iexplore'
+$viewers = 'acrord32','acrobat','sumatrapdf','foxitreader','foxitpdfreader','wpp','wppt','soffice','soffice.bin'
+$videoTitle = 'YouTube|Netflix|bilibili|Twitch|Disney|Prime Video'
+
+function Test-Presentation($h) {
+  $i = [Win32]::Info($h)
+  if ($i -eq $null) { return $false }
+  $name = ''
+  try { $name = (Get-Process -Id $i.Pid).ProcessName.ToLower() } catch {}
+  if ($name -eq 'powerpnt') {
+    return ($i.Cls -eq 'screenClass') -or ($i.Title -match 'PowerPoint (Slide Show|投影片放映)')
+  }
+  $fullscreen = $i.Covers -and ((-not $i.Zoomed) -or $i.Busy)
+  if (-not $fullscreen) { return $false }
+  if ($browsers -contains $name) { return -not ($i.Title -match $videoTitle) }
+  return ($viewers -contains $name)
+}
+
+function Find-Target {
+  $fg = [Win32]::GetForegroundWindow()
+  if (Test-Presentation $fg) { return $fg }
+  foreach ($h in [Win32]::VisibleWindowsOfClass('screenClass')) {
+    if (Test-Presentation $h) { return $h }
+  }
+  return [IntPtr]::Zero
+}
+
+$keys = @{ prev = 0x25; next = 0x27; esc = 0x1B }
+while ($true) {
+  $line = [Console]::In.ReadLine()
+  if ($line -eq $null) { break }
+  $parts = $line.Split(' ')
+  $result = '0'
+  try {
+    $target = Find-Target
+    if ($target.ToInt64() -ne 0) {
+      $result = '1'
+      if ($keys.ContainsKey($parts[1])) { [Win32]::SendKey($target, [byte]$keys[$parts[1]]) }
+    }
+  } catch {}
+  [Console]::Out.WriteLine($parts[0] + '|' + $result)
+  [Console]::Out.Flush()
+}
+`;
 const toolbarSettingIds = [
   'close', 'select', 'pen', 'eraser', 'text', 'color', 'zoom', 'undo', 'redo',
   'openFile', 'screenshot', 'pageNavigation', 'newPage', 'deletePage', 'clear',
@@ -31,6 +146,130 @@ if (!hasSingleInstanceLock) {
   app.on('second-instance', () => {
     showMainWindow();
   });
+}
+
+function isMiniWindow(win) {
+  if (!win || win.isDestroyed() || !win.isVisible()) return false;
+  const bounds = win.getBounds();
+  return bounds.width <= 200 && bounds.height <= MINI_MAX_HEIGHT;
+}
+
+let presentationHelper = null;
+let presentationHelperBuffer = '';
+let presentationRequestId = 0;
+let presentationActive = false;
+let presentationPollBusy = false;
+const presentationPending = new Map();
+
+function stopPresentationHelper() {
+  const child = presentationHelper;
+  presentationHelper = null;
+  presentationHelperBuffer = '';
+  if (child) child.kill();
+  presentationPending.forEach(resolve => resolve('0'));
+  presentationPending.clear();
+}
+
+function ensurePresentationHelper() {
+  if (presentationHelper) return presentationHelper;
+  const encoded = Buffer.from(PRESENTATION_HELPER_SCRIPT, 'utf16le').toString('base64');
+  const child = spawn('powershell.exe', [
+    '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded
+  ], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', chunk => {
+    presentationHelperBuffer += chunk;
+    const lines = presentationHelperBuffer.split(/\r?\n/);
+    presentationHelperBuffer = lines.pop();
+    lines.forEach(line => {
+      const [id, result] = line.split('|');
+      const resolve = presentationPending.get(Number(id));
+      if (resolve) {
+        presentationPending.delete(Number(id));
+        resolve(result);
+      }
+    });
+  });
+  child.stdin.on('error', () => {});
+  child.on('error', error => {
+    console.error('無法啟動簡報偵測程序。', error);
+    if (presentationHelper === child) stopPresentationHelper();
+  });
+  child.on('exit', () => {
+    if (presentationHelper === child) stopPresentationHelper();
+  });
+  presentationHelper = child;
+  return child;
+}
+
+function runPresentationHelper(command) {
+  return new Promise(resolve => {
+    try {
+      const child = ensurePresentationHelper();
+      const id = ++presentationRequestId;
+      const timer = setTimeout(() => {
+        if (presentationPending.delete(id)) resolve('0');
+      }, 8000);
+      presentationPending.set(id, result => {
+        clearTimeout(timer);
+        resolve(result);
+      });
+      child.stdin.write(`${id} ${command}\n`);
+    } catch (error) {
+      console.error('簡報偵測程序無法使用。', error);
+      resolve('0');
+    }
+  });
+}
+
+function applyMiniPresentation(win, active) {
+  const bounds = win.getBounds();
+  const height = active ? MINI_PRESENTATION_HEIGHT : MINI_HEIGHT;
+  if (active !== presentationActive || bounds.height !== height) {
+    // 以視窗底部為基準伸縮，讓迷你面板維持在角落。
+    const { workArea } = screen.getDisplayMatching(bounds);
+    const bottom = bounds.y + bounds.height;
+    const y = Math.max(workArea.y, Math.min(bottom - height, workArea.y + workArea.height - height));
+    lastMiniBounds = { x: bounds.x, y: y + height - MINI_HEIGHT, width: MINI_WIDTH, height: MINI_HEIGHT };
+    win.webContents.send('mini:presentation', active);
+    win.setBounds({ x: bounds.x, y, width: MINI_WIDTH, height });
+  }
+  presentationActive = active;
+}
+
+// 迷你面板顯示時才偵測是否正在放映簡報；離開迷你模式即停止偵測並釋放 PowerShell 程序。
+async function pollPresentation() {
+  if (presentationPollBusy) return;
+  const win = mainWindow;
+  if (!win || win.isDestroyed() || process.platform !== 'win32' || !isMiniWindow(win)) {
+    if (presentationActive || presentationHelper) {
+      presentationActive = false;
+      stopPresentationHelper();
+      if (win && !win.isDestroyed()) win.webContents.send('mini:presentation', false);
+    }
+    return;
+  }
+  presentationPollBusy = true;
+  try {
+    const active = (await runPresentationHelper('detect')) === '1';
+    if (!win.isDestroyed() && isMiniWindow(win)) applyMiniPresentation(win, active);
+  } finally {
+    presentationPollBusy = false;
+  }
+}
+
+ipcMain.handle('app:presentation-key', async (_event, key) => {
+  if (!PRESENTATION_KEYS.has(key) || process.platform !== 'win32') return false;
+  const result = await runPresentationHelper(key);
+  setTimeout(() => pollPresentation().catch(() => {}), 400);
+  return result === '1';
+});
+
+// 迷你面板必須永遠在最上層，包含蓋過其他置頂視窗與工作列。
+function raiseMiniWindow(win) {
+  if (!isMiniWindow(win)) return;
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.moveTop();
 }
 
 function showMainWindow() {
@@ -57,7 +296,7 @@ function openSettingsWindow() {
   restoreMiniBounds = null;
   if (restoreMainAfterSettings) {
     const bounds = mainWindow.getBounds();
-    restoreMiniAfterSettings = bounds.width <= 200 && bounds.height <= 100;
+    restoreMiniAfterSettings = bounds.width <= 200 && bounds.height <= MINI_MAX_HEIGHT;
     if (restoreMiniAfterSettings) {
       restoreMiniBounds = bounds;
       const { bounds: displayBounds } = screen.getDisplayMatching(bounds);
@@ -96,9 +335,10 @@ function openSettingsWindow() {
         mainWindow.setFullScreen(false);
         mainWindow.setMinimumSize(0, 0);
         mainWindow.setFocusable(false);
-        mainWindow.setAlwaysOnTop(true, 'floating');
+        mainWindow.setAlwaysOnTop(true, 'screen-saver');
         mainWindow.setBounds(restoreMiniBounds);
         mainWindow.showInactive();
+        raiseMiniWindow(mainWindow);
       } else {
         showMainWindow();
       }
@@ -455,6 +695,7 @@ ipcMain.handle('app:minimize-to-corner', async event => {
 
   // 視窗保持透明度 0，直到迷你面板已在小視窗內繪製完成，避免全螢幕透明視窗顯示黑色。
   win.setOpacity(0);
+  presentationActive = false;
   try {
     await win.webContents.executeJavaScript("document.body.classList.add('compact')");
     await waitForPaint();
@@ -463,7 +704,7 @@ ipcMain.handle('app:minimize-to-corner', async event => {
     win.setResizable(false);
     win.setMinimumSize(0, 0);
     win.setFocusable(false);
-    win.setAlwaysOnTop(true, 'floating');
+    win.setAlwaysOnTop(true, 'screen-saver');
     win.setBounds(bounds);
     lastMiniBounds = bounds;
     fs.writeFile(
@@ -476,9 +717,11 @@ ipcMain.handle('app:minimize-to-corner', async event => {
     if (!win.isDestroyed()) {
       win.setOpacity(1);
       win.showInactive();
+      raiseMiniWindow(win);
     }
   }
   if (win.isDestroyed()) return;
+  pollPresentation().catch(error => console.error('無法偵測簡報放映狀態。', error));
   updateMiniBackground(win).catch(error => {
     console.error('無法判斷迷你面板周圍的亮度。', error);
   });
@@ -533,17 +776,24 @@ function createWindow(showOnReady = true) {
     event.preventDefault();
     win.hide();
   });
+  // 其他程式可能隨時把自己提到最上層，因此定期重新置頂迷你面板。
+  const keepOnTopTimer = setInterval(() => raiseMiniWindow(win), 1000);
+  const presentationPollTimer = setInterval(() => {
+    pollPresentation().catch(error => console.error('無法偵測簡報放映狀態。', error));
+  }, 1500);
+  win.on('show', () => raiseMiniWindow(win));
   let backgroundCheckTimer = null;
   win.on('move', () => {
     if (win.isDestroyed()) return;
     const bounds = win.getBounds();
-    if (bounds.width > 200 || bounds.height > 100) return;
+    if (bounds.width > 200 || bounds.height > MINI_MAX_HEIGHT) return;
 
     const { workArea } = screen.getDisplayMatching(bounds);
     const x = Math.max(workArea.x, Math.min(bounds.x, workArea.x + workArea.width - bounds.width));
     const y = Math.max(workArea.y, Math.min(bounds.y, workArea.y + workArea.height - bounds.height));
     if (x !== bounds.x || y !== bounds.y) win.setPosition(x, y);
-    lastMiniBounds = { x, y, width: bounds.width, height: bounds.height };
+    // 儲存以一般高度（底部對齊）計算的位置，避免放映模式的較高面板影響下次最小化位置。
+    lastMiniBounds = { x, y: y + bounds.height - MINI_HEIGHT, width: MINI_WIDTH, height: MINI_HEIGHT };
     clearTimeout(miniBoundsSaveTimer);
     miniBoundsSaveTimer = setTimeout(() => {
       fs.writeFile(
@@ -561,6 +811,9 @@ function createWindow(showOnReady = true) {
     }, 500);
   });
   win.on('closed', () => {
+    clearInterval(keepOnTopTimer);
+    clearInterval(presentationPollTimer);
+    stopPresentationHelper();
     clearTimeout(backgroundCheckTimer);
     if (mainWindow === win) mainWindow = null;
   });

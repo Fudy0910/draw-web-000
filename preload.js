@@ -24,6 +24,12 @@ contextBridge.exposeInMainWorld('whiteboardApp', {
     ipcRenderer.on('mini:background', listener);
     return () => ipcRenderer.removeListener('mini:background', listener);
   },
+  sendPresentationKey: key => ipcRenderer.invoke('app:presentation-key', key),
+  onMiniPresentation: callback => {
+    const listener = (_event, isPresenting) => callback(isPresenting);
+    ipcRenderer.on('mini:presentation', listener);
+    return () => ipcRenderer.removeListener('mini:presentation', listener);
+  },
   onToolbarSettingsUpdated: callback => {
     const listener = (_event, settings) => callback(settings);
     ipcRenderer.on('app:toolbar-settings-updated', listener);

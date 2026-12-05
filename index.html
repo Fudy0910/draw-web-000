@@ -191,6 +191,9 @@
     .mini-control-btn:active { transform: scale(0.95); }
     .mini-control-btn:disabled { opacity: 0.55; cursor: wait; }
     .mini-control-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    #miniControls .mini-presentation-btn { display: none; }
+    body.mini-presenting #miniControls .mini-presentation-btn { display: flex; }
+    .mini-esc-label { font-size: 12px; font-weight: 700; line-height: 1; }
 
     #windowPicker {
       position: fixed;
@@ -476,8 +479,12 @@
     #textBarFontSelect { max-width: 180px; height: 28px; border: 1px solid #5c656e; border-radius: 6px; background: #3a4146; color: #fff; padding: 0 6px; font-size: 12px; }
     #textKeyboardToggleBtn { height: 28px; padding: 0 8px; border: 1px solid #5c656e; background: #3a4146; color: #fff; border-radius: 6px; font-size: 14px; cursor: pointer; }
     #textKeyboardToggleBtn.active { background: #007bff; border-color: #3395ff; }
-    #textTouchKeyboard { display: none; flex: 0 0 100%; flex-direction: column; gap: 5px; width: min(680px, calc(100vw - 48px)); margin: 0 auto; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+    #textTouchKeyboard { display: none; position: absolute; left: 0; top: 0; z-index: 560; flex-direction: column; gap: 5px; width: min(680px, calc(100vw - 24px)); box-sizing: border-box; padding: 4px 10px 10px; background: rgba(43, 49, 55, 0.95); border: 1px solid #4e565e; border-radius: 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32); color: #fff; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
     #textTouchKeyboard.show { display: flex; }
+    .tk-handle { display: flex; align-items: center; justify-content: space-between; height: 26px; color: #cfd6dc; font-size: 12px; cursor: grab; touch-action: none; }
+    .tk-handle.dragging { cursor: grabbing; }
+    .tk-close { width: 24px; height: 22px; border: none; border-radius: 6px; background: transparent; color: #cfd6dc; font-size: 14px; cursor: pointer; padding: 0; }
+    .tk-close:hover { background: #5a646c; }
     .tk-rows { display: flex; flex-direction: column; gap: 5px; }
     .tk-row { display: flex; gap: 5px; justify-content: center; }
     .tk-candbar { display: none; align-items: center; gap: 8px; height: 42px; background: #2f353a; border: 1px solid #5c656e; border-radius: 7px; padding: 0 6px 0 10px; }
@@ -698,7 +705,12 @@
       <select id="textBarFontSelect" title="文字字體" aria-label="文字字體"></select>
       <button type="button" id="textKeyboardToggleBtn" title="觸控式鍵盤" aria-label="觸控式鍵盤" aria-pressed="false">⌨</button>
       <button type="button" id="textConfirmBtn">✓ 完成</button>
-      <div id="textTouchKeyboard" role="group" aria-label="觸控式鍵盤"></div>
+    </div>
+    <div id="textTouchKeyboard" role="group" aria-label="觸控式鍵盤">
+      <div class="tk-handle" id="textTouchKeyboardHandle" title="拖曳以移動鍵盤">
+        <span>⠿ 觸控式鍵盤（拖曳移動）</span>
+        <button type="button" class="tk-close" id="textTouchKeyboardClose" title="關閉鍵盤" aria-label="關閉鍵盤">✕</button>
+      </div>
     </div>
     <textarea id="inlineTextEditor" rows="1" spellcheck="false" placeholder="輸入文字..."></textarea>
 
@@ -1029,6 +1041,15 @@
   </div>
 
   <div id="miniControls" aria-label="白板快速操作">
+    <button id="miniPrevBtn" class="mini-control-btn mini-presentation-btn" type="button" title="上一頁" aria-label="上一頁" data-presentation-key="prev">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+    </button>
+    <button id="miniNextBtn" class="mini-control-btn mini-presentation-btn" type="button" title="下一頁" aria-label="下一頁" data-presentation-key="next">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+    </button>
+    <button id="miniEscBtn" class="mini-control-btn mini-presentation-btn" type="button" title="結束放映 (Esc)" aria-label="結束放映" data-presentation-key="esc">
+      <span class="mini-esc-label">Esc</span>
+    </button>
     <button id="miniScreenshotBtn" class="mini-control-btn" type="button" title="截取全螢幕" aria-label="截取全螢幕">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M4 7h3l1.5-2h7L17 7h3v12H4z"></path>
@@ -1190,6 +1211,15 @@
       minimizeBtn.hidden = false;
       window.whiteboardApp.onMiniBackground(isDark => {
         document.body.classList.toggle('mini-dark', isDark);
+      });
+      window.whiteboardApp.onMiniPresentation(isPresenting => {
+        document.body.classList.toggle('mini-presenting', isPresenting);
+      });
+      document.querySelectorAll('[data-presentation-key]').forEach(button => {
+        button.addEventListener('click', () => {
+          window.whiteboardApp.sendPresentationKey(button.dataset.presentationKey)
+            .catch(error => console.error('無法控制簡報。', error));
+        });
       });
     }
 
@@ -1582,6 +1612,8 @@
       const shouldShow = currentTool === 'text' || isEditingText;
       textFloatingBar.classList.toggle('show', shouldShow);
       textConfirmBtn.classList.toggle('show', isEditingText);
+      textTouchKeyboard.classList.toggle('show', shouldShow && textTouchKeyboard.dataset.open === '1');
+      placeTouchKeyboard();
       let activeCol = textColor;
       let activeSz = textFontSize;
       if (isEditingText) {
@@ -4060,6 +4092,7 @@
       if (
         currentTool === 'text' &&
         !textFloatingBar.contains(e.target) &&
+        !textTouchKeyboard.contains(e.target) &&
         !inlineTextEditor.contains(e.target) &&
         !canvas.contains(e.target) &&
         !textToolBtn.contains(e.target)
@@ -4578,14 +4611,86 @@
     function updateTouchKeyboardState() {
       textKeyboardToggleBtn.classList.toggle('active', touchKeyboardOpen);
       textKeyboardToggleBtn.setAttribute('aria-pressed', String(touchKeyboardOpen));
-      textTouchKeyboard.classList.toggle('show', touchKeyboardOpen);
+      textTouchKeyboard.dataset.open = touchKeyboardOpen ? '1' : '0';
+      textTouchKeyboard.classList.toggle('show', touchKeyboardOpen && textFloatingBar.classList.contains('show'));
+      placeTouchKeyboard();
       // 使用內建鍵盤時，避免系統虛擬鍵盤同時彈出
       inlineTextEditor.inputMode = touchKeyboardOpen ? 'none' : '';
     }
 
+    // 鍵盤位置獨立於工具列，預設置於畫面底部置中，拖曳後記住位置。
+    function placeTouchKeyboard() {
+      if (!textTouchKeyboard.classList.contains('show')) return;
+      const parent = textTouchKeyboard.offsetParent || document.body;
+      const maxX = Math.max(0, parent.clientWidth - textTouchKeyboard.offsetWidth);
+      const maxY = Math.max(0, parent.clientHeight - textTouchKeyboard.offsetHeight);
+      let x = parseFloat(textTouchKeyboard.dataset.x);
+      let y = parseFloat(textTouchKeyboard.dataset.y);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) {
+        try {
+          const saved = JSON.parse(localStorage.getItem('textTouchKeyboardPos'));
+          x = saved && Number(saved.x);
+          y = saved && Number(saved.y);
+        } catch (_) {}
+        if (!Number.isFinite(x) || !Number.isFinite(y)) {
+          x = maxX / 2;
+          y = maxY - 24;
+        }
+      }
+      x = Math.min(Math.max(0, x), maxX);
+      y = Math.min(Math.max(0, y), maxY);
+      textTouchKeyboard.dataset.x = x;
+      textTouchKeyboard.dataset.y = y;
+      textTouchKeyboard.style.left = x + 'px';
+      textTouchKeyboard.style.top = y + 'px';
+    }
+
+    function setTouchKeyboardOpen(open) {
+      touchKeyboardOpen = open;
+      try { localStorage.setItem('textTouchKeyboardOpen', open ? '1' : '0'); } catch (_) {}
+      resetZhuyinComposition();
+      updateTouchKeyboardState();
+      if (isEditingText) inlineTextEditor.focus();
+    }
+
+    const textTouchKeyboardHandle = document.getElementById('textTouchKeyboardHandle');
+    let touchKeyboardDrag = null;
+    textTouchKeyboardHandle.addEventListener('pointerdown', e => {
+      if (e.target.closest('.tk-close')) return;
+      e.preventDefault();
+      touchKeyboardDrag = {
+        id: e.pointerId,
+        dx: e.clientX - parseFloat(textTouchKeyboard.dataset.x),
+        dy: e.clientY - parseFloat(textTouchKeyboard.dataset.y)
+      };
+      textTouchKeyboardHandle.classList.add('dragging');
+      textTouchKeyboardHandle.setPointerCapture(e.pointerId);
+    });
+    textTouchKeyboardHandle.addEventListener('pointermove', e => {
+      if (!touchKeyboardDrag || touchKeyboardDrag.id !== e.pointerId) return;
+      textTouchKeyboard.dataset.x = e.clientX - touchKeyboardDrag.dx;
+      textTouchKeyboard.dataset.y = e.clientY - touchKeyboardDrag.dy;
+      placeTouchKeyboard();
+    });
+    const endTouchKeyboardDrag = e => {
+      if (!touchKeyboardDrag || touchKeyboardDrag.id !== e.pointerId) return;
+      touchKeyboardDrag = null;
+      textTouchKeyboardHandle.classList.remove('dragging');
+      try {
+        localStorage.setItem('textTouchKeyboardPos', JSON.stringify({
+          x: parseFloat(textTouchKeyboard.dataset.x),
+          y: parseFloat(textTouchKeyboard.dataset.y)
+        }));
+      } catch (_) {}
+    };
+    textTouchKeyboardHandle.addEventListener('pointerup', endTouchKeyboardDrag);
+    textTouchKeyboardHandle.addEventListener('pointercancel', endTouchKeyboardDrag);
+    window.addEventListener('resize', placeTouchKeyboard);
+
     textTouchKeyboard.addEventListener('mousedown', e => e.preventDefault());
     textTouchKeyboard.addEventListener('click', e => {
       e.stopPropagation();
+      if (e.target.closest('.tk-close')) { setTouchKeyboardOpen(false); return; }
       const cand = e.target.closest('.tk-cand');
       if (cand) { commitZhuyinCandidate(parseInt(cand.dataset.index, 10)); return; }
       const btn = e.target.closest('.tk-key');
@@ -4594,11 +4699,7 @@
     textKeyboardToggleBtn.addEventListener('mousedown', e => e.preventDefault());
     textKeyboardToggleBtn.addEventListener('click', e => {
       e.stopPropagation();
-      touchKeyboardOpen = !touchKeyboardOpen;
-      try { localStorage.setItem('textTouchKeyboardOpen', touchKeyboardOpen ? '1' : '0'); } catch (_) {}
-      resetZhuyinComposition();
-      updateTouchKeyboardState();
-      if (isEditingText) inlineTextEditor.focus();
+      setTouchKeyboardOpen(!touchKeyboardOpen);
     });
     renderTouchKeyboard();
     updateTouchKeyboardState();
