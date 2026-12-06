@@ -13,7 +13,7 @@ let restoreMiniAfterSettings = false;
 let restoreMiniBounds = null;
 let lastMiniBounds = null;
 let miniModeActive = false;
-let pendingOpenFile = null;
+let pendingOpenFiles = [];
 let rendererReady = false;
 let miniBoundsSaveTimer = null;
 let nextPageRequestId = 0;
@@ -147,46 +147,51 @@ if (!hasSingleInstanceLock) {
   app.quit();
 } else {
   app.on('second-instance', (_event, argv) => {
-    const filePath = findWhiteboardFileArg(argv);
-    if (filePath) {
-      openWhiteboardFileFromPath(filePath);
+    const filePaths = findOpenableFileArgs(argv);
+    if (filePaths.length > 0) {
+      openFilesFromPaths(filePaths);
     } else {
       showMainWindow();
     }
   });
 }
 
-function findWhiteboardFileArg(argv) {
-  return argv.slice(1).find(arg => typeof arg === 'string' && /\.dwb$/i.test(arg)) || null;
+const OPENABLE_FILE_REGEX = /\.(dwb|pdf|jpe?g|png|gif|webp|bmp|svg|ico|heic|heif|tiff?)$/i;
+
+function findOpenableFileArgs(argv) {
+  return argv.slice(1).filter(arg => typeof arg === 'string' && OPENABLE_FILE_REGEX.test(arg));
 }
 
-async function readWhiteboardFile(filePath) {
-  try {
-    return { name: path.basename(filePath), content: await fs.readFile(filePath, 'utf8') };
-  } catch (error) {
-    dialog.showErrorBox('數位白板', `無法讀取白板檔案：${error.message}`);
-    return null;
+async function readOpenableFiles(filePaths) {
+  const files = [];
+  for (const filePath of filePaths) {
+    try {
+      files.push({ name: path.basename(filePath), data: await fs.readFile(filePath) });
+    } catch (error) {
+      dialog.showErrorBox('數位白板', `無法讀取檔案：${error.message}`);
+    }
   }
+  return files;
 }
 
-function deliverPendingOpenFile() {
-  if (!pendingOpenFile || !rendererReady || !mainWindow || mainWindow.isDestroyed()) return;
-  const file = pendingOpenFile;
-  pendingOpenFile = null;
-  mainWindow.webContents.send('app:open-whiteboard-file', file);
+function deliverPendingOpenFiles() {
+  if (pendingOpenFiles.length === 0 || !rendererReady || !mainWindow || mainWindow.isDestroyed()) return;
+  const files = pendingOpenFiles;
+  pendingOpenFiles = [];
+  mainWindow.webContents.send('app:open-files', files);
 }
 
-// 雙擊 .dwb 時直接在白板開啟（包含迷你模式），詢問是否儲存現有內容由白板頁面處理。
-async function openWhiteboardFileFromPath(filePath) {
-  const file = await readWhiteboardFile(filePath);
-  if (!file) return;
-  pendingOpenFile = file;
+// 從外部開啟白板支援的檔案時（包含迷你模式）直接在白板開啟，詢問是否儲存現有內容由白板頁面處理。
+async function openFilesFromPaths(filePaths) {
+  const files = await readOpenableFiles(filePaths);
+  if (files.length === 0) return;
+  pendingOpenFiles = pendingOpenFiles.concat(files);
   if (!mainWindow || mainWindow.isDestroyed()) {
     createWindow(true);
     return;
   }
   restoreCanvasWindow(mainWindow);
-  deliverPendingOpenFile();
+  deliverPendingOpenFiles();
 }
 
 function isMiniWindow(win) {
@@ -723,9 +728,18 @@ ipcMain.handle('file:save-whiteboard', async (event, content) => {
     throw new Error('白板視窗已關閉，無法儲存。');
   }
 
+  const lastSaveDirFile = path.join(app.getPath('userData'), 'last-save-dir.json');
+  let defaultDir = app.getPath('desktop');
+  try {
+    const saved = JSON.parse(await fs.readFile(lastSaveDirFile, 'utf8'));
+    if (saved && typeof saved.dir === 'string' && (await fs.stat(saved.dir)).isDirectory()) {
+      defaultDir = saved.dir;
+    }
+  } catch (_) {}
+
   const { canceled, filePath } = await dialog.showSaveDialog(win, {
     title: '儲存可續畫白板檔',
-    defaultPath: path.join(app.getPath('desktop'), '數位白板.dwb'),
+    defaultPath: path.join(defaultDir, '數位白板.dwb'),
     filters: [{ name: '可續畫白板檔', extensions: ['dwb'] }]
   });
   if (canceled || !filePath) return { canceled: true };
@@ -734,6 +748,8 @@ ipcMain.handle('file:save-whiteboard', async (event, content) => {
     ? filePath
     : `${filePath}.dwb`;
   await fs.writeFile(outputPath, content, 'utf8');
+  fs.writeFile(lastSaveDirFile, JSON.stringify({ dir: path.dirname(outputPath) }), 'utf8')
+    .catch(error => console.error('無法儲存上次儲存位置。', error));
   return { canceled: false, filePath: outputPath };
 });
 
@@ -804,7 +820,7 @@ ipcMain.handle('app:restore-canvas', event => {
 
 ipcMain.handle('app:renderer-ready', () => {
   rendererReady = true;
-  deliverPendingOpenFile();
+  deliverPendingOpenFiles();
 });
 
 function restoreCanvasWindow(win) {
@@ -939,11 +955,11 @@ if (hasSingleInstanceLock) {
           });
         }
         createTray();
-        const initialFilePath = findWhiteboardFileArg(process.argv);
-        if (initialFilePath) {
-          readWhiteboardFile(initialFilePath).then(file => {
-            pendingOpenFile = file;
-            createWindow(!launchedHidden || !!file);
+        const initialFilePaths = findOpenableFileArgs(process.argv);
+        if (initialFilePaths.length > 0) {
+          readOpenableFiles(initialFilePaths).then(files => {
+            pendingOpenFiles = files;
+            createWindow(!launchedHidden || files.length > 0);
           });
         } else {
           createWindow(!launchedHidden);

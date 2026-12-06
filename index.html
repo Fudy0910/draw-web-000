@@ -1397,7 +1397,7 @@
       'SimSun', 'Sitka', 'Snap ITC', 'Stencil', 'Sylfaen',
       'Symbol', 'Tahoma', 'Tempus Sans ITC', 'Times New Roman', 'Trebuchet MS',
       'Tw Cen MT', 'Vladimir Script', 'Webdings', 'Wingdings'
-    ])).slice(0, 100);
+    ]));
     const TEXT_LINE_HEIGHT_RATIO = 1.3;
 
     let isDrawing = false;
@@ -1424,7 +1424,7 @@
     let eraserSize = 20;
     let textColor = '#000000';
     let textFontSize = 32;
-    let textFontFamily = TEXT_FONT_FAMILIES[0];
+    let textFontFamily = '';
     let activeTouchEraserPos = null;
     const penPointerSettings = new Map();
     const penPointerStreams = new Map();
@@ -1636,9 +1636,16 @@
         : (selectedTexts.length > 0 && currentTool === 'select'
           ? (selectedTexts[0].fontFamily || '')
           : textFontFamily);
-      textBarFontSelect.value = TEXT_FONT_FAMILIES.includes(activeFontFamily) || activeFontFamily === ''
-        ? activeFontFamily
-        : '';
+      textBarFontSelect.querySelectorAll('option[data-temp]').forEach(option => option.remove());
+      if (activeFontFamily !== '' && !Array.from(textBarFontSelect.options).some(option => option.value === activeFontFamily)) {
+        const tempOption = document.createElement('option');
+        tempOption.value = activeFontFamily;
+        tempOption.textContent = activeFontFamily;
+        tempOption.dataset.temp = '1';
+        tempOption.style.fontFamily = `"${activeFontFamily}", sans-serif`;
+        textBarFontSelect.appendChild(tempOption);
+      }
+      textBarFontSelect.value = activeFontFamily;
       if (/^#[0-9a-fA-F]{6}$/.test(activeCol)) textCustomColorInput.value = activeCol;
       textQuickColors.querySelectorAll('.text-swatch-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.color.toLowerCase() === activeCol.toLowerCase());
@@ -2750,7 +2757,12 @@
       }
     }
 
+    function isWhiteboardEmpty() {
+      return pages.every(page => page.paths.length === 0 && page.images.length === 0 && page.texts.length === 0);
+    }
+
     async function confirmBeforeFileImport(incoming = false) {
+      if (incoming && isWhiteboardEmpty()) return true;
       let response;
       try {
         response = window.whiteboardApp
@@ -2774,14 +2786,20 @@
       }
     }
 
-    async function handleIncomingFiles(fileList, dropPos = null, centerOnPage = false) {
+    async function handleIncomingFiles(fileList, dropPos = null, centerOnPage = false, fromExternal = false) {
       const files = Array.from(fileList || []);
       if (files.length === 0) return;
-      if (!(await confirmBeforeFileImport())) return;
+      if (!(await confirmBeforeFileImport(fromExternal))) return;
 
       const imageExtRegex = /\.(jpe?g|png|gif|webp|bmp|svg|ico|heic|heif|tiff?)$/i;
       let imgOffset = 0;
       let hasUnsupported = false;
+
+      if (fromExternal && files.some(file => /\.(dwb|pdf)$/i.test(file.name) ||
+          (file.type && file.type.startsWith('image/')) || imageExtRegex.test(file.name))) {
+        pages = [createEmptyPage()];
+        switchPage(0, false);
+      }
 
       for (const file of files) {
         const isWhiteboard = /\.dwb$/i.test(file.name) ||
@@ -4302,7 +4320,7 @@
     }
 
     function applyTextFontFamilyChange(newFamily) {
-      if (newFamily !== '' && !TEXT_FONT_FAMILIES.includes(newFamily)) {
+      if (newFamily !== '' && !Array.from(textBarFontSelect.options).some(option => option.value === newFamily)) {
         throw new Error('不支援此文字字體。');
       }
       textFontFamily = newFamily;
@@ -6157,19 +6175,38 @@
       console.error('白板進度載入失敗。', error);
       alert('白板進度載入失敗，請重新整理後再試。');
     });
-    if (window.whiteboardApp && window.whiteboardApp.onOpenWhiteboardFile) {
-      window.whiteboardApp.onOpenWhiteboardFile(async ({ name, content }) => {
+    function showCanvasFromMini() {
+      document.body.classList.remove('compact');
+      initCanvas();
+      startSparkleAnimation();
+    }
+
+    // 最小化時拖放檔案到迷你面板：先還原成白板，再詢問是否儲存現有內容並開啟。
+    document.getElementById('miniControls').addEventListener('drop', async (e) => {
+      e.preventDefault();
+      const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+      if (files.length === 0) return;
+      try {
+        await progressReady;
+        if (window.whiteboardApp) await window.whiteboardApp.restoreCanvas();
+        showCanvasFromMini();
+        await handleIncomingFiles(files, null, true, true);
+      } catch (error) {
+        console.error('無法開啟檔案。', error);
+        alert(error.message || '無法開啟檔案。');
+      }
+    });
+
+    if (window.whiteboardApp && window.whiteboardApp.onOpenFiles) {
+      window.whiteboardApp.onOpenFiles(async fileInfos => {
         try {
           await progressReady;
-          document.body.classList.remove('compact');
-          initCanvas();
-          startSparkleAnimation();
-          if (!(await confirmBeforeFileImport(true))) return;
-          await importWhiteboardFile(new File([content], name));
-          saveProgress();
+          showCanvasFromMini();
+          const files = fileInfos.map(info => new File([info.data], info.name));
+          await handleIncomingFiles(files, null, true, true);
         } catch (error) {
-          console.error('無法開啟白板檔案。', error);
-          alert(error.message || '無法開啟白板檔案。');
+          console.error('無法開啟檔案。', error);
+          alert(error.message || '無法開啟檔案。');
         }
       });
       window.whiteboardApp.notifyRendererReady();

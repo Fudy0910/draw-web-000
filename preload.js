@@ -11,10 +11,10 @@ contextBridge.exposeInMainWorld('whiteboardApp', {
   confirmClose: () => ipcRenderer.invoke('app:confirm-close'),
   confirmOpenFile: options => ipcRenderer.invoke('app:confirm-open-file', options),
   notifyRendererReady: () => ipcRenderer.invoke('app:renderer-ready'),
-  onOpenWhiteboardFile: callback => {
-    const listener = (_event, file) => callback(file);
-    ipcRenderer.on('app:open-whiteboard-file', listener);
-    return () => ipcRenderer.removeListener('app:open-whiteboard-file', listener);
+  onOpenFiles: callback => {
+    const listener = (_event, files) => callback(files);
+    ipcRenderer.on('app:open-files', listener);
+    return () => ipcRenderer.removeListener('app:open-files', listener);
   },
   minimizeToCorner: () => ipcRenderer.invoke('app:minimize-to-corner'),
   restoreCanvas: () => ipcRenderer.invoke('app:restore-canvas'),
