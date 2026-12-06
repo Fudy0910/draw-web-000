@@ -1503,11 +1503,17 @@
       return measure(`"${family}", monospace`) !== base;
     }
 
-    TEXT_FONT_FAMILIES.forEach(fontFamily => {
+    const TRADITIONAL_CHINESE_FONTS = new Set([
+      'Microsoft JhengHei', '微軟正黑體', '標楷體', '新細明體', '細明體', 'MingLiU', 'Noto Sans TC', 'Noto Serif TC'
+    ]);
+    const installedFontFamilies = TEXT_FONT_FAMILIES.filter(isFontInstalled);
+    [
+      ...installedFontFamilies.filter(f => !TRADITIONAL_CHINESE_FONTS.has(f)),
+      ...installedFontFamilies.filter(f => TRADITIONAL_CHINESE_FONTS.has(f))
+    ].forEach(fontFamily => {
       const option = document.createElement('option');
       option.value = fontFamily;
-      const installed = isFontInstalled(fontFamily);
-      option.textContent = installed ? fontFamily : `${fontFamily}（未安裝）`;
+      option.textContent = fontFamily;
       option.style.fontFamily = `"${fontFamily}", sans-serif`;
       textBarFontSelect.appendChild(option);
     });

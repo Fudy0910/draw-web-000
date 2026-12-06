@@ -12,6 +12,7 @@ let restoreMainAfterSettings = false;
 let restoreMiniAfterSettings = false;
 let restoreMiniBounds = null;
 let lastMiniBounds = null;
+let miniModeActive = false;
 let miniBoundsSaveTimer = null;
 let nextPageRequestId = 0;
 const pendingPageRequests = new Map();
@@ -272,11 +273,37 @@ function raiseMiniWindow(win) {
   win.moveTop();
 }
 
+// Alt+Tab 切換到迷你面板時，Windows 可能還原成最大化／全螢幕狀態，因此在迷你模式下強制回到迷你尺寸。
+function keepMiniCompact(win) {
+  if (!miniModeActive || !win || win.isDestroyed() || !lastMiniBounds) return;
+  const height = presentationActive ? MINI_PRESENTATION_HEIGHT : MINI_HEIGHT;
+  const target = {
+    x: lastMiniBounds.x,
+    y: lastMiniBounds.y + MINI_HEIGHT - height,
+    width: MINI_WIDTH,
+    height
+  };
+  const bounds = win.getBounds();
+  const needsFix = win.isFullScreen() || win.isKiosk() || win.isMaximized() || win.isMinimized() ||
+    bounds.width > 200 || bounds.height > MINI_MAX_HEIGHT;
+  if (!needsFix) return;
+  if (win.isKiosk()) win.setKiosk(false);
+  if (win.isFullScreen()) win.setFullScreen(false);
+  if (win.isMaximized()) win.unmaximize();
+  win.setResizable(false);
+  win.setMinimumSize(0, 0);
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.setBounds(target);
+  win.showInactive();
+  raiseMiniWindow(win);
+}
+
 function showMainWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) {
     createWindow(true);
     return;
   }
+  miniModeActive = false;
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.setKiosk(true);
   mainWindow.setFullScreen(true);
@@ -299,6 +326,7 @@ function openSettingsWindow() {
     restoreMiniAfterSettings = bounds.width <= 200 && bounds.height <= MINI_MAX_HEIGHT;
     if (restoreMiniAfterSettings) {
       restoreMiniBounds = bounds;
+      miniModeActive = false;
       const { bounds: displayBounds } = screen.getDisplayMatching(bounds);
       mainWindow.setAlwaysOnTop(false);
       mainWindow.setFocusable(true);
@@ -337,6 +365,7 @@ function openSettingsWindow() {
         mainWindow.setFocusable(false);
         mainWindow.setAlwaysOnTop(true, 'screen-saver');
         mainWindow.setBounds(restoreMiniBounds);
+        miniModeActive = true;
         mainWindow.showInactive();
         raiseMiniWindow(mainWindow);
       } else {
@@ -707,6 +736,7 @@ ipcMain.handle('app:minimize-to-corner', async event => {
     win.setAlwaysOnTop(true, 'screen-saver');
     win.setBounds(bounds);
     lastMiniBounds = bounds;
+    miniModeActive = true;
     fs.writeFile(
       path.join(app.getPath('userData'), 'mini-bounds.json'),
       JSON.stringify(bounds),
@@ -731,6 +761,7 @@ ipcMain.handle('app:restore-canvas', event => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win || win.isDestroyed()) return;
 
+  miniModeActive = false;
   const { bounds } = screen.getDisplayMatching(win.getBounds());
   win.setAlwaysOnTop(false);
   win.setFocusable(true);
@@ -782,6 +813,9 @@ function createWindow(showOnReady = true) {
     pollPresentation().catch(error => console.error('無法偵測簡報放映狀態。', error));
   }, 1500);
   win.on('show', () => raiseMiniWindow(win));
+  ['restore', 'maximize', 'enter-full-screen', 'resize', 'focus', 'minimize'].forEach(eventName => {
+    win.on(eventName, () => keepMiniCompact(win));
+  });
   let backgroundCheckTimer = null;
   win.on('move', () => {
     if (win.isDestroyed()) return;
