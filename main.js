@@ -139,7 +139,7 @@ while ($true) {
 `;
 const toolbarSettingIds = [
   'close', 'select', 'pen', 'eraser', 'text', 'color', 'zoom', 'undo', 'redo',
-  'openFile', 'screenshot', 'pageNavigation', 'newPage', 'deletePage', 'clear',
+  'openFile', 'screenshot', 'timer', 'pageNavigation', 'newPage', 'deletePage', 'clear',
   'save', 'minimize'
 ];
 
@@ -446,8 +446,13 @@ function normalizeToolbarSettings(settings) {
     throw new Error('工具列設定格式無效。');
   }
   const validIds = new Set(toolbarSettingIds);
-  const order = settings.order;
   const hidden = settings.hidden;
+  // 舊版設定檔可能缺少後來新增的工具，補在「最小化」之前
+  const order = settings.order.slice();
+  toolbarSettingIds.filter(id => !order.includes(id)).forEach(id => {
+    const minimizeIndex = order.indexOf('minimize');
+    order.splice(minimizeIndex === -1 ? order.length : minimizeIndex, 0, id);
+  });
   if (
     order.length !== toolbarSettingIds.length ||
     order.some(id => !validIds.has(id)) ||

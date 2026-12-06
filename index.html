@@ -671,6 +671,90 @@
       touch-action: none;
       cursor: none;
     }
+    #timerWidget {
+      position: fixed; left: 100px; top: 60px; width: 300px; height: 300px;
+      z-index: 2800; transform-origin: 0 0; transform: scale(var(--tw-scale, 1));
+      font-family: "Segoe UI", "Microsoft JhengHei", sans-serif; color: #333;
+      touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+    }
+    #timerWidget[hidden] { display: none; }
+    #timerWidget.dragging { cursor: grabbing; }
+    :where(#timerWidget button) { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+    .tw-dial {
+      position: absolute; inset: 0; border-radius: 50%; z-index: 1;
+      background: radial-gradient(circle at 32% 26%, #ffffff 0%, #e4e4e4 55%, #b9bbbc 100%);
+      box-shadow: 0 12px 30px rgba(0,0,0,0.38), inset 0 0 0 2px rgba(255,255,255,0.7);
+    }
+    .tw-dial::before {
+      content: ""; position: absolute; inset: 24px; border-radius: 50%;
+      background: conic-gradient(#4a4646, #8d8888, #4a4646, #2f2c2c, #6b6666, #4a4646);
+    }
+    .tw-dial::after {
+      content: ""; position: absolute; inset: 34px; border-radius: 50%;
+      background: radial-gradient(circle at 50% 18%, #f4f4f2, #c8c8c4 40%, #b7b7b3 100%);
+      box-shadow: inset 0 0 0 3px #f1f1ef, inset 0 4px 10px rgba(0,0,0,0.25);
+    }
+    .tw-face { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+    .tw-face > * { pointer-events: auto; position: absolute; }
+    .tw-modes { left: 50%; top: 78px; transform: translateX(-50%); display: flex; gap: 22px; font-size: 18px; white-space: nowrap; cursor: default; }
+    .tw-radio { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .tw-radio input { position: absolute; opacity: 0; pointer-events: none; }
+    .tw-radio i { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 2px solid #8a8a8a; display: block; position: relative; }
+    .tw-radio input:checked + i::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: #444; }
+    .tw-lcd {
+      left: 50%; top: 106px; transform: translateX(-50%); width: 190px; height: 46px; border-radius: 6px;
+      background: linear-gradient(#fdfdfd, #f1f1f1 55%, #cfcfcf); box-shadow: inset 0 -2px 4px rgba(0,0,0,0.15);
+      display: flex; align-items: center; justify-content: center; cursor: default;
+    }
+    .tw-lcd.flash { animation: twFlash 0.5s steps(2, start) infinite; }
+    @keyframes twFlash { 50% { background: #ffd6d0; } }
+    .tw-alarm-toggle { position: absolute; left: 4px; top: 3px; width: 16px; height: 16px; opacity: 0.85; }
+    .tw-alarm-toggle.off { opacity: 0.25; }
+    .tw-alarm-toggle svg, .tw-vol-icon svg { width: 100%; height: 100%; fill: none; stroke: #222; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; display: block; }
+    #twDisplay { font-weight: 700; font-size: 38px; line-height: 1; color: #2b2b2b; font-variant-numeric: tabular-nums; display: flex; align-items: center; padding-left: 12px; white-space: nowrap; }
+    #twDisplay.long { font-size: 26px; }
+    #twDisplay .tw-digit { display: inline-block; min-width: 0.62em; text-align: center; border-radius: 4px; cursor: pointer; }
+    #twDisplay.editable .tw-digit:hover, #twDisplay .tw-digit.picking { background: rgba(80,170,230,0.25); }
+    #twDisplay:not(.editable) .tw-digit { cursor: default; }
+    #twDisplay .tw-sep { padding: 0 2px; }
+    .tw-btns { left: 50%; top: 162px; transform: translateX(-50%); display: flex; gap: 14px; }
+    .tw-btn {
+      width: 40px; height: 40px; border-radius: 50%; position: relative; overflow: hidden;
+      background: radial-gradient(circle at 50% 70%, #1d1d1d, #050505); box-shadow: 0 0 0 2px #6b6b6b, 0 0 0 3px #222;
+      display: flex; align-items: center; justify-content: center; color: #fff;
+    }
+    .tw-btn::before { content: ""; position: absolute; left: 4px; right: 4px; top: 2px; height: 16px; border-radius: 50% 50% 40% 40%; background: linear-gradient(#d2c3b0, #85796c 80%, rgba(0,0,0,0)); opacity: 0.9; }
+    .tw-btn:active { transform: scale(0.94); }
+    .tw-btn svg { position: relative; width: 20px; height: 20px; fill: #fff; stroke: none; }
+    .tw-btn .tw-zero { position: relative; font: italic 700 22px "Consolas", monospace; color: #fff; }
+    .tw-btn.lap svg { fill: none; stroke: #ff2a3c; stroke-width: 3; }
+    .tw-vol { left: 50%; top: 210px; transform: translateX(-50%); width: 130px; height: 46px; }
+    .tw-vol-icon { position: absolute; top: 0; width: 22px; height: 22px; }
+    .tw-vol-icon.mute { left: 2px; } .tw-vol-icon.mid { left: 54px; } .tw-vol-icon.max { right: 2px; }
+    .tw-vol-icon.active svg { stroke: #000; stroke-width: 2.1; }
+    .tw-vol-arc { position: absolute; left: 0; top: 22px; width: 130px; height: 28px; overflow: visible; cursor: pointer; touch-action: none; }
+    .tw-close, .tw-resize {
+      width: 30px; height: 30px; border-radius: 50%; z-index: 4; background: rgba(70,140,190,0.5); display: flex; align-items: center; justify-content: center;
+    }
+    .tw-close { left: 224px; top: 46px; position: absolute; }
+    .tw-resize { left: 224px; top: 224px; position: absolute; cursor: nwse-resize; }
+    .tw-close svg, .tw-resize svg { width: 16px; height: 16px; stroke: rgba(255,255,255,0.85); stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .tw-drawer { position: absolute; left: 280px; top: 76px; height: 150px; display: flex; z-index: 0; cursor: default; }
+    .tw-drawer[hidden] { display: none; }
+    .tw-panel { width: 0; overflow: hidden; background: #7a7872; transition: width 0.2s ease; padding: 0; }
+    .tw-drawer.open .tw-panel { width: 156px; }
+    .tw-laps { margin: 8px 8px 8px 12px; width: 134px; height: 134px; background: #f3fff4; overflow-y: auto; font-size: 12px; font-variant-numeric: tabular-nums; padding: 2px 4px; touch-action: pan-y; }
+    .tw-laps div { display: flex; justify-content: space-between; gap: 6px; padding: 2px 0; border-bottom: 1px solid #d6e8d8; }
+    .tw-laps small { color: #777; }
+    .tw-tab { width: 36px; background: #7a7872; border-radius: 0 75px 75px 0 / 0 75px 75px 0; display: flex; align-items: center; justify-content: center; }
+    .tw-tab svg { width: 26px; height: 26px; stroke: #fff; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s; }
+    .tw-drawer.open .tw-tab svg { transform: rotate(180deg); }
+    .tw-digit-menu {
+      position: absolute; z-index: 6; background: #e5c49d; border-radius: 6px; padding: 3px; box-shadow: 0 4px 12px rgba(0,0,0,0.35); cursor: default;
+    }
+    .tw-digit-menu[hidden] { display: none; }
+    .tw-digit-menu button { display: block; width: 36px; height: 28px; font-size: 22px; line-height: 28px; text-align: center; border-radius: 3px; color: #2b2b2b; }
+    .tw-digit-menu button:hover, .tw-digit-menu button.current { background: linear-gradient(#bfe6fb, #6ec6f2); color: #7a2a24; outline: 1px solid #7ab6cf; }
     .page-indicator { background: #444; color: #ffc107; padding: 4px 2px; border-radius: 5px; font-size: 10px; font-weight: bold; text-align: center; width: 46px; flex-shrink: 0; cursor: pointer; }
     .page-indicator:hover { background: #555; }
     .page-navigation { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
@@ -973,6 +1057,10 @@
       <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
     </button>
 
+    <button id="timerBtn" data-toolbar-setting="timer" class="info" title="計時器" aria-label="計時器" aria-pressed="false">
+      <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M12 10v4l2.5 2.5M9.5 2h5M12 2v4"/></svg>
+    </button>
+
     <div id="pageNavigation" class="page-navigation" data-toolbar-setting="pageNavigation">
       <button id="prevPageBtn" title="上一頁" aria-label="上一頁">◀</button>
       <span class="page-indicator" id="pageIndicator" role="button" tabindex="0" title="點擊管理頁面" aria-label="開啟頁面管理">1/1</span>
@@ -1062,6 +1150,57 @@
         <path d="M8 21h8M12 17v4M7 12l3-3 2 2 4-4"></path>
       </svg>
     </button>
+  </div>
+
+  <div id="timerWidget" hidden role="group" aria-label="計時器">
+    <div class="tw-dial"></div>
+    <div class="tw-face">
+      <div class="tw-modes">
+        <label class="tw-radio"><input type="radio" name="twMode" value="stopwatch"><i></i>計時</label>
+        <label class="tw-radio"><input type="radio" name="twMode" value="countdown" checked><i></i>倒數</label>
+      </div>
+      <div class="tw-lcd">
+        <button type="button" id="twAlarmToggle" class="tw-alarm-toggle" title="時間到提示音" aria-label="時間到提示音" aria-pressed="true">
+          <svg viewBox="0 0 24 24"><path d="M6 17h12l-1.5-2V10a4.5 4.5 0 0 0-9 0v5L6 17Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+        </button>
+        <div id="twDisplay"></div>
+      </div>
+      <div class="tw-btns">
+        <button type="button" class="tw-btn" id="twPlayBtn" title="開始" aria-label="開始"></button>
+        <button type="button" class="tw-btn lap" id="twLapBtn" title="分段記錄" aria-label="分段記錄">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/></svg>
+        </button>
+        <button type="button" class="tw-btn" id="twResetBtn" title="歸零" aria-label="歸零"><span class="tw-zero">0</span></button>
+      </div>
+      <div class="tw-vol" id="twVol">
+        <button type="button" class="tw-vol-icon mute" data-vol="0" title="靜音" aria-label="靜音">
+          <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="m4 20 16-16"/></svg>
+        </button>
+        <button type="button" class="tw-vol-icon mid" data-vol="0.5" title="中音量" aria-label="中音量">
+          <svg viewBox="0 0 24 24"><path d="M6 17h12l-1.5-2V10a4.5 4.5 0 0 0-9 0v5L6 17Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+        </button>
+        <button type="button" class="tw-vol-icon max" data-vol="1" title="最大音量" aria-label="最大音量">
+          <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Z"/></svg>
+        </button>
+        <svg class="tw-vol-arc" id="twVolArc" viewBox="0 0 130 28" role="slider" aria-label="音量" aria-valuemin="0" aria-valuemax="100">
+          <path d="M6 4 Q65 34 124 4" fill="none" stroke="#444" stroke-width="5" stroke-linecap="round"/>
+          <path id="twVolPointer" d="M-4 -5h8v9l-4 6-4-6z" fill="#e8603c"/>
+        </svg>
+      </div>
+    </div>
+    <button type="button" class="tw-close" id="twCloseBtn" title="關閉計時器" aria-label="關閉計時器">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <div class="tw-resize" id="twResize" title="調整大小" aria-label="調整大小">
+      <svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 10v9h-9"/></svg>
+    </div>
+    <div class="tw-drawer" id="twDrawer" hidden>
+      <div class="tw-panel"><div class="tw-laps" id="twLaps"></div></div>
+      <button type="button" class="tw-tab" id="twTab" title="分段記錄" aria-label="顯示或隱藏分段記錄">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="7"/><path d="M9.5 2.5h5M12 11v6M9.5 13.5 12 11l2.5 2.5"/></svg>
+      </button>
+    </div>
+    <div class="tw-digit-menu" id="twDigitMenu" hidden></div>
   </div>
 
   <script>
@@ -6211,6 +6350,476 @@
       });
       window.whiteboardApp.notifyRendererReady();
     }
+    (function setupTimerWidget() {
+      const widget = document.getElementById('timerWidget');
+      const timerBtn = document.getElementById('timerBtn');
+      const display = document.getElementById('twDisplay');
+      const lcd = widget.querySelector('.tw-lcd');
+      const playBtn = document.getElementById('twPlayBtn');
+      const lapBtn = document.getElementById('twLapBtn');
+      const resetBtn = document.getElementById('twResetBtn');
+      const alarmToggle = document.getElementById('twAlarmToggle');
+      const closeTimerBtn = document.getElementById('twCloseBtn');
+      const resizeHandle = document.getElementById('twResize');
+      const drawer = document.getElementById('twDrawer');
+      const lapList = document.getElementById('twLaps');
+      const digitMenu = document.getElementById('twDigitMenu');
+      const volArc = document.getElementById('twVolArc');
+      const volPointer = document.getElementById('twVolPointer');
+      const volIcons = Array.from(widget.querySelectorAll('.tw-vol-icon'));
+      const modeInputs = Array.from(widget.querySelectorAll('input[name="twMode"]'));
+      const PREFS_KEY = 'whiteboardTimerPrefs';
+      const PLAY_ICON = '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>';
+      const PAUSE_ICON = '<svg viewBox="0 0 24 24"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>';
+      const DIGIT_MAX = [5, 9, 5, 9];
+      const MAX_SCALE = 4;
+
+      const state = {
+        mode: 'countdown', running: false, base: 0, startedAt: 0, presetSeconds: 0,
+        laps: [], lastLapMs: 0, lastSecond: -1, tickFlip: false,
+        volume: 0.5, alarmOn: true, left: 100, top: 60, scale: 1
+      };
+      let loopId = null;
+      let flashTimer = null;
+      let digitEls = [];
+      let swEl = null;
+      let pickingIndex = -1;
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+        ['volume', 'left', 'top', 'scale'].forEach(key => { if (Number.isFinite(saved[key])) state[key] = saved[key]; });
+        if (typeof saved.alarmOn === 'boolean') state.alarmOn = saved.alarmOn;
+      } catch (error) { /* 偏好設定損毀時使用預設值 */ }
+      state.volume = Math.min(1, Math.max(0, state.volume));
+      state.scale = Math.min(MAX_SCALE, Math.max(0.5, state.scale));
+
+      function savePrefs() {
+        try {
+          localStorage.setItem(PREFS_KEY, JSON.stringify({
+            volume: state.volume, alarmOn: state.alarmOn, left: state.left, top: state.top, scale: state.scale
+          }));
+        } catch (error) { /* 無法儲存時忽略 */ }
+      }
+
+      // ---- 音效（WebAudio 合成，不需額外檔案）----
+      let audioCtx = null;
+      let masterGain = null;
+      let alarmBus = null;
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return null;
+          audioCtx = new AudioContextClass();
+          masterGain = audioCtx.createGain();
+          masterGain.connect(audioCtx.destination);
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        masterGain.gain.value = state.volume * state.volume;
+        return audioCtx;
+      }
+
+      function playTone(output, freq, when, duration, peak, type) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const t0 = audioCtx.currentTime + when;
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(peak, t0 + 0.006);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+        osc.connect(gain);
+        gain.connect(output);
+        osc.start(t0);
+        osc.stop(t0 + duration + 0.02);
+      }
+
+      function playSound(kind) {
+        if (state.volume <= 0 || !ensureAudio()) return;
+        if (kind === 'start') {
+          playTone(masterGain, 660, 0, 0.12, 0.5, 'triangle');
+          playTone(masterGain, 990, 0.1, 0.2, 0.5, 'triangle');
+        } else if (kind === 'tick') {
+          state.tickFlip = !state.tickFlip;
+          playTone(masterGain, state.tickFlip ? 1500 : 1100, 0, 0.045, 0.3, 'triangle');
+        } else if (kind === 'lap') {
+          playTone(masterGain, 1200, 0, 0.09, 0.4, 'triangle');
+        }
+      }
+
+      function stopAlarm() {
+        clearTimeout(flashTimer);
+        lcd.classList.remove('flash');
+        if (alarmBus) {
+          alarmBus.gain.cancelScheduledValues(0);
+          alarmBus.gain.value = 0;
+          alarmBus.disconnect();
+          alarmBus = null;
+        }
+      }
+
+      function playAlarm() {
+        lcd.classList.add('flash');
+        flashTimer = setTimeout(() => lcd.classList.remove('flash'), 5000);
+        if (state.volume <= 0 || !ensureAudio()) return;
+        alarmBus = audioCtx.createGain();
+        alarmBus.connect(masterGain);
+        for (let round = 0; round < 4; round++) {
+          for (let beep = 0; beep < 3; beep++) {
+            const when = round * 1.2 + beep * 0.2;
+            playTone(alarmBus, 1568, when, 0.16, 0.6, 'sine');
+            playTone(alarmBus, 3136, when, 0.12, 0.18, 'sine');
+          }
+        }
+      }
+
+      // ---- 時間顯示 ----
+      const pad = n => String(n).padStart(2, '0');
+
+      function currentMs() {
+        if (!state.running) return state.base;
+        const elapsed = performance.now() - state.startedAt;
+        return state.mode === 'stopwatch' ? state.base + elapsed : Math.max(0, state.base - elapsed);
+      }
+
+      function formatStopwatch(ms) {
+        const tenths = Math.floor(ms / 100);
+        const totalSeconds = Math.floor(tenths / 10);
+        const hours = Math.floor(totalSeconds / 3600);
+        const clock = `${pad(Math.floor(totalSeconds / 60) % 60)}:${pad(totalSeconds % 60)}.${tenths % 10}`;
+        return hours ? `${hours}:${clock}` : clock;
+      }
+
+      function buildDisplay() {
+        display.classList.remove('long');
+        if (state.mode === 'countdown') {
+          display.innerHTML = '<span class="tw-digit" data-i="0"></span><span class="tw-digit" data-i="1"></span><span class="tw-sep">:</span><span class="tw-digit" data-i="2"></span><span class="tw-digit" data-i="3"></span>';
+          digitEls = Array.from(display.querySelectorAll('.tw-digit'));
+          swEl = null;
+        } else {
+          display.innerHTML = '<span></span>';
+          swEl = display.firstChild;
+          digitEls = [];
+        }
+      }
+
+      function render() {
+        const ms = currentMs();
+        if (state.mode === 'countdown') {
+          const seconds = Math.ceil(ms / 1000);
+          const text = pad(Math.floor(seconds / 60)) + pad(seconds % 60);
+          digitEls.forEach((el, index) => { el.textContent = text[index] || ''; });
+          display.classList.toggle('editable', !state.running);
+        } else {
+          const text = formatStopwatch(ms);
+          swEl.textContent = text;
+          display.classList.toggle('long', text.length > 7);
+        }
+        const secondsNow = state.mode === 'stopwatch' ? Math.floor(ms / 1000) : Math.ceil(ms / 1000);
+        return secondsNow;
+      }
+
+      function setPlayIcon() {
+        playBtn.innerHTML = state.running ? PAUSE_ICON : PLAY_ICON;
+        const label = state.running ? '暫停' : '開始';
+        playBtn.title = label;
+        playBtn.setAttribute('aria-label', label);
+      }
+
+      function stopLoop() {
+        clearInterval(loopId);
+        loopId = null;
+      }
+
+      function update() {
+        const secondsNow = render();
+        if (secondsNow !== state.lastSecond) {
+          state.lastSecond = secondsNow;
+          if (state.mode === 'stopwatch' || secondsNow > 0) playSound('tick');
+        }
+        if (state.mode === 'countdown' && currentMs() <= 0) finishCountdown();
+      }
+
+      function finishCountdown() {
+        state.running = false;
+        state.base = 0;
+        stopLoop();
+        render();
+        setPlayIcon();
+        if (state.alarmOn) playAlarm();
+      }
+
+      function start() {
+        if (state.mode === 'countdown' && state.base <= 0) state.base = state.presetSeconds * 1000;
+        if (state.mode === 'countdown' && state.base <= 0) return;
+        state.running = true;
+        state.startedAt = performance.now();
+        state.lastSecond = render();
+        playSound('start');
+        loopId = setInterval(update, 50);
+        setPlayIcon();
+        closeDigitMenu();
+      }
+
+      function pause() {
+        state.base = currentMs();
+        state.running = false;
+        stopLoop();
+        setPlayIcon();
+        render();
+      }
+
+      function resetTimer() {
+        stopAlarm();
+        state.running = false;
+        stopLoop();
+        state.laps = [];
+        state.lastLapMs = 0;
+        lapList.innerHTML = '';
+        state.base = state.mode === 'countdown' ? state.presetSeconds * 1000 : 0;
+        setPlayIcon();
+        render();
+      }
+
+      function recordLap() {
+        if (state.mode !== 'stopwatch') return;
+        const total = currentMs();
+        if (total <= 0) return;
+        state.laps.push({ total, split: total - state.lastLapMs });
+        state.lastLapMs = total;
+        const row = document.createElement('div');
+        const label = document.createElement('span');
+        label.textContent = `#${state.laps.length} ${formatStopwatch(total)}`;
+        const split = document.createElement('small');
+        split.textContent = `+${formatStopwatch(state.laps[state.laps.length - 1].split)}`;
+        row.append(label, split);
+        lapList.prepend(row);
+        lapList.scrollTop = 0;
+        drawer.classList.add('open');
+        playSound('lap');
+      }
+
+      function setMode(mode) {
+        state.mode = mode;
+        modeInputs.forEach(input => { input.checked = input.value === mode; });
+        drawer.hidden = mode !== 'stopwatch';
+        drawer.classList.remove('open');
+        lapBtn.style.display = mode === 'stopwatch' ? '' : 'none';
+        closeDigitMenu();
+        buildDisplay();
+        resetTimer();
+      }
+
+      // ---- 倒數時間選擇 ----
+      function closeDigitMenu() {
+        digitMenu.hidden = true;
+        digitEls.forEach(el => el.classList.remove('picking'));
+        pickingIndex = -1;
+      }
+
+      function openDigitMenu(index) {
+        const digitEl = digitEls[index];
+        const scale = state.scale;
+        const widgetRect = widget.getBoundingClientRect();
+        const digitRect = digitEl.getBoundingClientRect();
+        const lcdRect = lcd.getBoundingClientRect();
+        const current = Number((pad(Math.floor(state.presetSeconds / 60)) + pad(state.presetSeconds % 60))[index]);
+        digitMenu.innerHTML = '';
+        for (let value = 0; value <= DIGIT_MAX[index]; value++) {
+          const option = document.createElement('button');
+          option.type = 'button';
+          option.textContent = value;
+          option.dataset.value = value;
+          if (value === current) option.classList.add('current');
+          digitMenu.appendChild(option);
+        }
+        digitMenu.style.left = `${(digitRect.left + digitRect.width / 2 - widgetRect.left) / scale - 21}px`;
+        digitMenu.style.top = `${(lcdRect.top - widgetRect.top) / scale - 2}px`;
+        digitMenu.hidden = false;
+        digitEls.forEach((el, i) => el.classList.toggle('picking', i === index));
+        pickingIndex = index;
+      }
+
+      function setDigit(index, value) {
+        const digits = (pad(Math.floor(state.presetSeconds / 60)) + pad(state.presetSeconds % 60)).split('');
+        digits[index] = String(value);
+        const minutes = Number(digits[0] + digits[1]);
+        const seconds = Number(digits[2] + digits[3]);
+        state.presetSeconds = minutes * 60 + seconds;
+        state.base = state.presetSeconds * 1000;
+        stopAlarm();
+        render();
+      }
+
+      display.addEventListener('click', event => {
+        const digitEl = event.target.closest('.tw-digit');
+        if (!digitEl || state.mode !== 'countdown' || state.running) return;
+        const index = Number(digitEl.dataset.i);
+        if (pickingIndex === index) closeDigitMenu();
+        else openDigitMenu(index);
+      });
+      digitMenu.addEventListener('click', event => {
+        const option = event.target.closest('button');
+        if (!option) return;
+        const index = pickingIndex;
+        closeDigitMenu();
+        setDigit(index, Number(option.dataset.value));
+      });
+      document.addEventListener('pointerdown', event => {
+        if (!digitMenu.hidden && !digitMenu.contains(event.target) && !event.target.closest('.tw-digit')) closeDigitMenu();
+      }, true);
+
+      // ---- 音量弧形滑桿 ----
+      const ARC = { x0: 6, width: 118, y0: 4, yCtrl: 34 };
+
+      function renderVolume() {
+        const t = state.volume;
+        const x = ARC.x0 + ARC.width * t;
+        const y = (1 - t) * (1 - t) * ARC.y0 + 2 * t * (1 - t) * ARC.yCtrl + t * t * ARC.y0;
+        volPointer.setAttribute('transform', `translate(${x} ${y})`);
+        volArc.setAttribute('aria-valuenow', String(Math.round(t * 100)));
+        volIcons.forEach(icon => {
+          const target = Number(icon.dataset.vol);
+          const active = target === 0 ? t === 0 : target === 1 ? t >= 0.95 : t > 0 && t < 0.95;
+          icon.classList.toggle('active', active);
+        });
+      }
+
+      function setVolume(value, preview) {
+        state.volume = Math.min(1, Math.max(0, value));
+        renderVolume();
+        savePrefs();
+        if (preview) playSound('lap');
+      }
+
+      function volumeFromPointer(event) {
+        const rect = volArc.getBoundingClientRect();
+        const viewX = (event.clientX - rect.left) / rect.width * 130;
+        return (viewX - ARC.x0) / ARC.width;
+      }
+
+      volArc.addEventListener('pointerdown', event => {
+        event.stopPropagation();
+        volArc.setPointerCapture(event.pointerId);
+        setVolume(volumeFromPointer(event), false);
+      });
+      volArc.addEventListener('pointermove', event => {
+        if (volArc.hasPointerCapture(event.pointerId)) setVolume(volumeFromPointer(event), false);
+      });
+      volArc.addEventListener('pointerup', event => {
+        if (volArc.hasPointerCapture(event.pointerId)) {
+          volArc.releasePointerCapture(event.pointerId);
+          playSound('lap');
+        }
+      });
+      volArc.tabIndex = 0;
+      volArc.addEventListener('keydown', event => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        setVolume(state.volume + (event.key === 'ArrowRight' ? 0.1 : -0.1), true);
+      });
+      volIcons.forEach(icon => {
+        icon.addEventListener('click', () => setVolume(Number(icon.dataset.vol), true));
+      });
+
+      // ---- 位置與大小 ----
+      function applyGeometry() {
+        // 允許移出視窗邊界，但至少保留一小塊在畫面內，才能再拖回來
+        const size = 300 * state.scale;
+        const keep = 60;
+        state.left = Math.min(Math.max(state.left, keep - size), window.innerWidth - keep);
+        state.top = Math.min(Math.max(state.top, keep - size), window.innerHeight - keep);
+        widget.style.left = `${state.left}px`;
+        widget.style.top = `${state.top}px`;
+        widget.style.setProperty('--tw-scale', state.scale);
+      }
+
+      let drag = null;
+      widget.addEventListener('pointerdown', event => {
+        if (event.target.closest('button, label, input, .tw-vol-arc, .tw-laps, .tw-digit, .tw-digit-menu, .tw-resize')) return;
+        drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: state.left, top: state.top };
+        widget.setPointerCapture(event.pointerId);
+        widget.classList.add('dragging');
+      });
+      widget.addEventListener('pointermove', event => {
+        if (!drag || event.pointerId !== drag.id) return;
+        state.left = drag.left + event.clientX - drag.x;
+        state.top = drag.top + event.clientY - drag.y;
+        applyGeometry();
+      });
+      function endDrag(event) {
+        if (!drag || event.pointerId !== drag.id) return;
+        drag = null;
+        widget.classList.remove('dragging');
+        savePrefs();
+      }
+      widget.addEventListener('pointerup', endDrag);
+      widget.addEventListener('pointercancel', endDrag);
+
+      let resize = null;
+      resizeHandle.addEventListener('pointerdown', event => {
+        event.stopPropagation();
+        const dist = ((event.clientX - state.left) + (event.clientY - state.top)) / 2;
+        resize = { id: event.pointerId, dist: Math.max(dist, 1), scale: state.scale };
+        resizeHandle.setPointerCapture(event.pointerId);
+      });
+      resizeHandle.addEventListener('pointermove', event => {
+        if (!resize || event.pointerId !== resize.id) return;
+        const dist = ((event.clientX - state.left) + (event.clientY - state.top)) / 2;
+        state.scale = Math.min(MAX_SCALE, Math.max(0.5, resize.scale * dist / resize.dist));
+        applyGeometry();
+      });
+      function endResize(event) {
+        if (!resize || event.pointerId !== resize.id) return;
+        resize = null;
+        savePrefs();
+      }
+      resizeHandle.addEventListener('pointerup', endResize);
+      resizeHandle.addEventListener('pointercancel', endResize);
+      window.addEventListener('resize', () => { if (!widget.hidden) applyGeometry(); });
+
+      // ---- 顯示 / 隱藏 ----
+      function setWidgetVisible(visible) {
+        widget.hidden = !visible;
+        timerBtn.classList.toggle('active', visible);
+        timerBtn.setAttribute('aria-pressed', String(visible));
+        if (visible) {
+          applyGeometry();
+        } else {
+          closeDigitMenu();
+          resetTimer();
+        }
+      }
+
+      timerBtn.addEventListener('click', () => setWidgetVisible(widget.hidden));
+      closeTimerBtn.addEventListener('click', () => setWidgetVisible(false));
+      widget.addEventListener('keydown', event => event.stopPropagation());
+
+      playBtn.addEventListener('click', () => {
+        stopAlarm();
+        ensureAudio();
+        if (state.running) pause(); else start();
+      });
+      lapBtn.addEventListener('click', recordLap);
+      resetBtn.addEventListener('click', () => {
+        state.presetSeconds = 0;
+        resetTimer();
+      });
+      modeInputs.forEach(input => input.addEventListener('change', () => setMode(input.value)));
+      alarmToggle.addEventListener('click', () => {
+        state.alarmOn = !state.alarmOn;
+        alarmToggle.classList.toggle('off', !state.alarmOn);
+        alarmToggle.setAttribute('aria-pressed', String(state.alarmOn));
+        if (!state.alarmOn) stopAlarm();
+        savePrefs();
+      });
+      document.getElementById('twTab').addEventListener('click', () => drawer.classList.toggle('open'));
+
+      alarmToggle.classList.toggle('off', !state.alarmOn);
+      alarmToggle.setAttribute('aria-pressed', String(state.alarmOn));
+      renderVolume();
+      setMode('countdown');
+    })();
     startSparkleAnimation();
   </script>
 </body>
