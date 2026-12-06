@@ -20,6 +20,14 @@
       "target": ["nsis"],
       "artifactName": "數位白板_Setup_${version}.exe"
     },
+    "fileAssociations": [
+      {
+        "ext": "dwb",
+        "name": "數位白板檔",
+        "description": "數位白板可續畫檔案",
+        "role": "Editor"
+      }
+    ],
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,

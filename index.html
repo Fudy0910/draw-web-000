@@ -2750,12 +2750,12 @@
       }
     }
 
-    async function confirmBeforeFileImport() {
+    async function confirmBeforeFileImport(incoming = false) {
       let response;
       try {
         response = window.whiteboardApp
-          ? await window.whiteboardApp.confirmOpenFile()
-          : (confirm('要先儲存目前白板嗎？') ? 0 : 1);
+          ? await window.whiteboardApp.confirmOpenFile({ incoming })
+          : (confirm(incoming ? '即將開啟檔案，是否儲存現有檔案？' : '要先儲存目前白板嗎？') ? 0 : 1);
       } catch (error) {
         console.error('無法確認開啟檔案前的儲存選項。', error);
         alert(error.message || '無法確認儲存選項。');
@@ -6157,6 +6157,23 @@
       console.error('白板進度載入失敗。', error);
       alert('白板進度載入失敗，請重新整理後再試。');
     });
+    if (window.whiteboardApp && window.whiteboardApp.onOpenWhiteboardFile) {
+      window.whiteboardApp.onOpenWhiteboardFile(async ({ name, content }) => {
+        try {
+          await progressReady;
+          document.body.classList.remove('compact');
+          initCanvas();
+          startSparkleAnimation();
+          if (!(await confirmBeforeFileImport(true))) return;
+          await importWhiteboardFile(new File([content], name));
+          saveProgress();
+        } catch (error) {
+          console.error('無法開啟白板檔案。', error);
+          alert(error.message || '無法開啟白板檔案。');
+        }
+      });
+      window.whiteboardApp.notifyRendererReady();
+    }
     startSparkleAnimation();
   </script>
 </body>

@@ -13,6 +13,8 @@ let restoreMiniAfterSettings = false;
 let restoreMiniBounds = null;
 let lastMiniBounds = null;
 let miniModeActive = false;
+let pendingOpenFile = null;
+let rendererReady = false;
 let miniBoundsSaveTimer = null;
 let nextPageRequestId = 0;
 const pendingPageRequests = new Map();
@@ -144,9 +146,47 @@ const toolbarSettingIds = [
 if (!hasSingleInstanceLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    showMainWindow();
+  app.on('second-instance', (_event, argv) => {
+    const filePath = findWhiteboardFileArg(argv);
+    if (filePath) {
+      openWhiteboardFileFromPath(filePath);
+    } else {
+      showMainWindow();
+    }
   });
+}
+
+function findWhiteboardFileArg(argv) {
+  return argv.slice(1).find(arg => typeof arg === 'string' && /\.dwb$/i.test(arg)) || null;
+}
+
+async function readWhiteboardFile(filePath) {
+  try {
+    return { name: path.basename(filePath), content: await fs.readFile(filePath, 'utf8') };
+  } catch (error) {
+    dialog.showErrorBox('數位白板', `無法讀取白板檔案：${error.message}`);
+    return null;
+  }
+}
+
+function deliverPendingOpenFile() {
+  if (!pendingOpenFile || !rendererReady || !mainWindow || mainWindow.isDestroyed()) return;
+  const file = pendingOpenFile;
+  pendingOpenFile = null;
+  mainWindow.webContents.send('app:open-whiteboard-file', file);
+}
+
+// 雙擊 .dwb 時直接在白板開啟（包含迷你模式），詢問是否儲存現有內容由白板頁面處理。
+async function openWhiteboardFileFromPath(filePath) {
+  const file = await readWhiteboardFile(filePath);
+  if (!file) return;
+  pendingOpenFile = file;
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow(true);
+    return;
+  }
+  restoreCanvasWindow(mainWindow);
+  deliverPendingOpenFile();
 }
 
 function isMiniWindow(win) {
@@ -524,15 +564,16 @@ ipcMain.handle('app:confirm-close', async event => {
   return response === 0;
 });
 
-ipcMain.handle('app:confirm-open-file', async event => {
+ipcMain.handle('app:confirm-open-file', async (event, options) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win || win.isDestroyed()) throw new Error('白板視窗已關閉。');
 
+  const incoming = !!(options && options.incoming);
   const { response } = await dialog.showMessageBox(win, {
     type: 'question',
     title: '開啟檔案',
-    message: '要先儲存目前白板嗎？',
-    buttons: ['儲存並開啟', '不儲存直接開啟', '取消'],
+    message: incoming ? '即將開啟檔案，是否儲存現有檔案？' : '要先儲存目前白板嗎？',
+    buttons: incoming ? ['是', '否', '取消'] : ['儲存並開啟', '不儲存直接開啟', '取消'],
     defaultId: 0,
     cancelId: 2
   });
@@ -684,7 +725,7 @@ ipcMain.handle('file:save-whiteboard', async (event, content) => {
 
   const { canceled, filePath } = await dialog.showSaveDialog(win, {
     title: '儲存可續畫白板檔',
-    defaultPath: path.join(app.getPath('downloads'), '數位白板.dwb'),
+    defaultPath: path.join(app.getPath('desktop'), '數位白板.dwb'),
     filters: [{ name: '可續畫白板檔', extensions: ['dwb'] }]
   });
   if (canceled || !filePath) return { canceled: true };
@@ -758,7 +799,15 @@ ipcMain.handle('app:minimize-to-corner', async event => {
 });
 
 ipcMain.handle('app:restore-canvas', event => {
-  const win = BrowserWindow.fromWebContents(event.sender);
+  restoreCanvasWindow(BrowserWindow.fromWebContents(event.sender));
+});
+
+ipcMain.handle('app:renderer-ready', () => {
+  rendererReady = true;
+  deliverPendingOpenFile();
+});
+
+function restoreCanvasWindow(win) {
   if (!win || win.isDestroyed()) return;
 
   miniModeActive = false;
@@ -772,9 +821,10 @@ ipcMain.handle('app:restore-canvas', event => {
   win.setFullScreen(true);
   win.show();
   win.focus();
-});
+}
 
 function createWindow(showOnReady = true) {
+  rendererReady = false;
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -889,7 +939,15 @@ if (hasSingleInstanceLock) {
           });
         }
         createTray();
-        createWindow(!launchedHidden);
+        const initialFilePath = findWhiteboardFileArg(process.argv);
+        if (initialFilePath) {
+          readWhiteboardFile(initialFilePath).then(file => {
+            pendingOpenFile = file;
+            createWindow(!launchedHidden || !!file);
+          });
+        } else {
+          createWindow(!launchedHidden);
+        }
       });
 
     app.on('activate', () => {

@@ -9,7 +9,13 @@ contextBridge.exposeInMainWorld('whiteboardCapture', {
 contextBridge.exposeInMainWorld('whiteboardApp', {
   hideToTray: () => ipcRenderer.invoke('app:hide-to-tray'),
   confirmClose: () => ipcRenderer.invoke('app:confirm-close'),
-  confirmOpenFile: () => ipcRenderer.invoke('app:confirm-open-file'),
+  confirmOpenFile: options => ipcRenderer.invoke('app:confirm-open-file', options),
+  notifyRendererReady: () => ipcRenderer.invoke('app:renderer-ready'),
+  onOpenWhiteboardFile: callback => {
+    const listener = (_event, file) => callback(file);
+    ipcRenderer.on('app:open-whiteboard-file', listener);
+    return () => ipcRenderer.removeListener('app:open-whiteboard-file', listener);
+  },
   minimizeToCorner: () => ipcRenderer.invoke('app:minimize-to-corner'),
   restoreCanvas: () => ipcRenderer.invoke('app:restore-canvas'),
   saveWhiteboardFile: content => ipcRenderer.invoke('file:save-whiteboard', content),
