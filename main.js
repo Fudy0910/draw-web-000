@@ -447,11 +447,13 @@ function normalizeToolbarSettings(settings) {
   }
   const validIds = new Set(toolbarSettingIds);
   const hidden = settings.hidden;
-  // 舊版設定檔可能缺少後來新增的工具，補在「最小化」之前
+  // 舊版設定檔可能缺少後來新增的工具，補在預設順序中前一個工具之後
   const order = settings.order.slice();
-  toolbarSettingIds.filter(id => !order.includes(id)).forEach(id => {
-    const minimizeIndex = order.indexOf('minimize');
-    order.splice(minimizeIndex === -1 ? order.length : minimizeIndex, 0, id);
+  toolbarSettingIds.forEach((id, index) => {
+    if (order.includes(id)) return;
+    const previousId = toolbarSettingIds.slice(0, index).reverse().find(item => order.includes(item));
+    const insertIndex = previousId ? order.indexOf(previousId) + 1 : order.length;
+    order.splice(insertIndex, 0, id);
   });
   if (
     order.length !== toolbarSettingIds.length ||
