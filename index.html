@@ -6447,6 +6447,9 @@
         } else if (kind === 'tick') {
           state.tickFlip = !state.tickFlip;
           playTone(masterGain, state.tickFlip ? 1500 : 1100, 0, 0.045, 0.3, 'triangle');
+        } else if (kind === 'reset') {
+          playTone(masterGain, 520, 0, 0.1, 0.5, 'sine');
+          playTone(masterGain, 390, 0.12, 0.16, 0.5, 'sine');
         } else if (kind === 'lap') {
           playTone(masterGain, 1200, 0, 0.09, 0.4, 'triangle');
         }
@@ -6631,13 +6634,19 @@
         pickingIndex = -1;
       }
 
+      // 以目前畫面上顯示的剩餘時間為準（暫停中也一樣），避免改位數時跳回原本設定值
+      function displayedDigits() {
+        const seconds = Math.ceil(currentMs() / 1000);
+        return pad(Math.floor(seconds / 60)) + pad(seconds % 60);
+      }
+
       function openDigitMenu(index) {
         const digitEl = digitEls[index];
         const scale = state.scale;
         const widgetRect = widget.getBoundingClientRect();
         const digitRect = digitEl.getBoundingClientRect();
         const lcdRect = lcd.getBoundingClientRect();
-        const current = Number((pad(Math.floor(state.presetSeconds / 60)) + pad(state.presetSeconds % 60))[index]);
+        const current = Number(displayedDigits()[index]);
         digitMenu.innerHTML = '';
         for (let value = 0; value <= DIGIT_MAX[index]; value++) {
           const option = document.createElement('button');
@@ -6655,7 +6664,7 @@
       }
 
       function setDigit(index, value) {
-        const digits = (pad(Math.floor(state.presetSeconds / 60)) + pad(state.presetSeconds % 60)).split('');
+        const digits = displayedDigits().split('');
         digits[index] = String(value);
         const minutes = Number(digits[0] + digits[1]);
         const seconds = Number(digits[2] + digits[3]);
@@ -6814,6 +6823,7 @@
       resetBtn.addEventListener('click', () => {
         state.presetSeconds = 0;
         resetTimer();
+        playSound('reset');
       });
       modeInputs.forEach(input => input.addEventListener('change', () => setMode(input.value)));
       alarmToggle.addEventListener('click', () => {
