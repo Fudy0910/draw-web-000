@@ -680,6 +680,7 @@
     #timerWidget[hidden] { display: none; }
     #timerWidget.dragging { cursor: grabbing; }
     :where(#timerWidget button) { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+    #timerWidget button, #timerWidget svg, #timerWidget label, #timerWidget input { outline: none; -webkit-tap-highlight-color: transparent; }
     .tw-dial {
       position: absolute; inset: 0; border-radius: 50%; z-index: 1;
       background: radial-gradient(circle at 32% 26%, #ffffff 0%, #e4e4e4 55%, #b9bbbc 100%);
@@ -717,7 +718,7 @@
     #twDisplay.editable .tw-digit:hover, #twDisplay .tw-digit.picking { background: rgba(80,170,230,0.25); }
     #twDisplay:not(.editable) .tw-digit { cursor: default; }
     #twDisplay .tw-sep { padding: 0 2px; }
-    .tw-btns { left: 50%; top: 162px; transform: translateX(-50%); display: flex; gap: 14px; }
+    .tw-btns { left: 50%; top: 162px; transform: translateX(-50%); display: flex; gap: 34px; }
     .tw-btn {
       width: 40px; height: 40px; border-radius: 50%; position: relative; overflow: hidden;
       background: radial-gradient(circle at 50% 70%, #1d1d1d, #050505); box-shadow: 0 0 0 2px #6b6b6b, 0 0 0 3px #222;
@@ -6320,6 +6321,10 @@
       startSparkleAnimation();
     }
 
+    if (window.whiteboardApp && window.whiteboardApp.onShowCanvas) {
+      window.whiteboardApp.onShowCanvas(showCanvasFromMini);
+    }
+
     // 最小化時拖放檔案到迷你面板：先還原成白板，再詢問是否儲存現有內容並開啟。
     document.getElementById('miniControls').addEventListener('drop', async (e) => {
       e.preventDefault();
@@ -6531,11 +6536,20 @@
         loopId = null;
       }
 
+      // 最大音量：全程滴答；中音量：只有開始後前 3 秒與倒數最後 5 秒；靜音：無
+      function shouldTick(secondsNow) {
+        if (state.mode === 'stopwatch') return state.volume >= 0.95 ? secondsNow >= 1 : secondsNow >= 1 && secondsNow <= 3;
+        if (secondsNow < 1) return false;
+        if (state.volume >= 0.95) return true;
+        const elapsed = state.presetSeconds - secondsNow;
+        return secondsNow <= 5 || (elapsed >= 1 && elapsed <= 3);
+      }
+
       function update() {
         const secondsNow = render();
         if (secondsNow !== state.lastSecond) {
           state.lastSecond = secondsNow;
-          if (state.mode === 'stopwatch' || secondsNow > 0) playSound('tick');
+          if (shouldTick(secondsNow)) playSound('tick');
         }
         if (state.mode === 'countdown' && currentMs() <= 0) finishCountdown();
       }
@@ -6685,11 +6699,10 @@
         });
       }
 
-      function setVolume(value, preview) {
+      function setVolume(value) {
         state.volume = Math.min(1, Math.max(0, value));
         renderVolume();
         savePrefs();
-        if (preview) playSound('lap');
       }
 
       function volumeFromPointer(event) {
@@ -6701,25 +6714,22 @@
       volArc.addEventListener('pointerdown', event => {
         event.stopPropagation();
         volArc.setPointerCapture(event.pointerId);
-        setVolume(volumeFromPointer(event), false);
+        setVolume(volumeFromPointer(event));
       });
       volArc.addEventListener('pointermove', event => {
-        if (volArc.hasPointerCapture(event.pointerId)) setVolume(volumeFromPointer(event), false);
+        if (volArc.hasPointerCapture(event.pointerId)) setVolume(volumeFromPointer(event));
       });
       volArc.addEventListener('pointerup', event => {
-        if (volArc.hasPointerCapture(event.pointerId)) {
-          volArc.releasePointerCapture(event.pointerId);
-          playSound('lap');
-        }
+        if (volArc.hasPointerCapture(event.pointerId)) volArc.releasePointerCapture(event.pointerId);
       });
       volArc.tabIndex = 0;
       volArc.addEventListener('keydown', event => {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
         event.preventDefault();
-        setVolume(state.volume + (event.key === 'ArrowRight' ? 0.1 : -0.1), true);
+        setVolume(state.volume + (event.key === 'ArrowRight' ? 0.1 : -0.1));
       });
       volIcons.forEach(icon => {
-        icon.addEventListener('click', () => setVolume(Number(icon.dataset.vol), true));
+        icon.addEventListener('click', () => setVolume(Number(icon.dataset.vol)));
       });
 
       // ---- 位置與大小 ----

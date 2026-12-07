@@ -16,6 +16,7 @@
     main { max-width: 720px; margin: 0 auto; }
     header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
     h1 { margin: 0; font-size: 22px; }
+    .header-actions { display: flex; gap: 8px; }
     p { color: #cbd2d9; font-size: 14px; line-height: 1.5; }
     button {
       min-width: 38px;
@@ -98,7 +99,10 @@
   <main>
     <header>
       <h1>系統設定</h1>
-      <button id="settingsClose" type="button">完成</button>
+      <div class="header-actions">
+        <button id="openWhiteboardBtn" type="button">開啟白板</button>
+        <button id="settingsClose" type="button">完成</button>
+      </div>
     </header>
     <nav class="settings-tabs" aria-label="設定分類">
       <button class="settings-tab active" type="button" data-panel="toolbarPanel" aria-selected="true">工具列</button>
@@ -411,6 +415,15 @@
     }
 
     pagePreviewClose.addEventListener('click', closePagePreview);
+
+    document.getElementById('openWhiteboardBtn').addEventListener('click', async () => {
+      try {
+        await window.whiteboardApp.openWhiteboard();
+      } catch (error) {
+        console.error('無法開啟白板。', error);
+        settingsStatus.textContent = `無法開啟白板：${error.message || '請稍後再試。'}`;
+      }
+    });
 
     document.getElementById('settingsClose').addEventListener('click', () => window.close());
     window.addEventListener('keydown', event => {

@@ -825,6 +825,21 @@ ipcMain.handle('app:restore-canvas', event => {
   restoreCanvasWindow(BrowserWindow.fromWebContents(event.sender));
 });
 
+ipcMain.handle('app:open-whiteboard', event => {
+  if (!settingsWindow || settingsWindow.isDestroyed() || event.sender !== settingsWindow.webContents) return;
+
+  restoreMainAfterSettings = false;
+  restoreMiniAfterSettings = false;
+  restoreMiniBounds = null;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    restoreCanvasWindow(mainWindow);
+    mainWindow.webContents.send('app:show-canvas');
+  } else {
+    showMainWindow();
+  }
+  settingsWindow.close();
+});
+
 ipcMain.handle('app:renderer-ready', () => {
   rendererReady = true;
   deliverPendingOpenFiles();

@@ -18,6 +18,12 @@ contextBridge.exposeInMainWorld('whiteboardApp', {
   },
   minimizeToCorner: () => ipcRenderer.invoke('app:minimize-to-corner'),
   restoreCanvas: () => ipcRenderer.invoke('app:restore-canvas'),
+  openWhiteboard: () => ipcRenderer.invoke('app:open-whiteboard'),
+  onShowCanvas: callback => {
+    const listener = () => callback();
+    ipcRenderer.on('app:show-canvas', listener);
+    return () => ipcRenderer.removeListener('app:show-canvas', listener);
+  },
   saveWhiteboardFile: content => ipcRenderer.invoke('file:save-whiteboard', content),
   getToolbarSettings: () => ipcRenderer.invoke('app:get-toolbar-settings'),
   saveToolbarSettings: settings => ipcRenderer.invoke('app:save-toolbar-settings', settings),
