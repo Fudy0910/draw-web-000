@@ -15,13 +15,16 @@ if errorlevel 1 (
   exit /b 1
 )
 
-if not exist "node_modules" (
-  echo Installing project dependencies...
+rem Always reinstall so an incomplete or stale node_modules folder cannot break the build.
+echo Installing project dependencies...
+if exist "package-lock.json" (
+  call npm ci
+) else (
   call npm install
-  if errorlevel 1 (
-    echo Error: Failed to install project dependencies.
-    exit /b 1
-  )
+)
+if errorlevel 1 (
+  echo Error: Failed to install project dependencies.
+  exit /b 1
 )
 
 call npm run build
