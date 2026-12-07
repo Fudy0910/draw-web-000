@@ -62,6 +62,10 @@
     .page-delete-btn { background: #b52e3a; }
     .page-delete-btn:hover { background: #d43b48; }
     #pageSettingsStatus { min-height: 20px; color: #cbd2d9; font-size: 13px; }
+    .appearance-card { display: grid; gap: 14px; max-width: 480px; padding: 16px; border: 1px solid #49515a; border-radius: 9px; background: #343b42; }
+    .appearance-control { display: grid; gap: 6px; font-size: 14px; }
+    .appearance-control select { width: 100%; padding: 9px; border: 1px solid #68737e; border-radius: 6px; background: #20252a; color: #fff; font: inherit; }
+    .appearance-preview { height: 130px; border: 1px solid #6b747c; border-radius: 7px; background-color: #fff; background-image: radial-gradient(#8b949b 1px, transparent 1px); background-size: 18px 18px; }
     .settings-row-icon { display: inline-flex; vertical-align: middle; margin-left: 8px; color: #cbd2d9; font-size: 16px; line-height: 1; }
     .settings-row-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .page-thumbnail { cursor: zoom-in; }
@@ -107,6 +111,7 @@
     <nav class="settings-tabs" aria-label="設定分類">
       <button class="settings-tab active" type="button" data-panel="toolbarPanel" aria-selected="true">工具列</button>
       <button class="settings-tab" type="button" data-panel="pagePanel" aria-selected="false">頁面設定</button>
+      <button class="settings-tab" type="button" data-panel="appearancePanel" aria-selected="false">白板外觀</button>
     </nav>
     <section id="toolbarPanel">
       <p>勾選工具以顯示，使用上下按鈕調整排列順序。設定會自動儲存。</p>
@@ -120,6 +125,33 @@
       </div>
       <div id="pageList" aria-live="polite"></div>
       <p id="pageSettingsStatus" role="status" aria-live="polite"></p>
+    </section>
+    <section id="appearancePanel" hidden>
+      <p>選擇白板表面及底紋。格線與點點預設使用密集間距，設定會自動儲存。</p>
+      <div class="appearance-card">
+        <label class="appearance-control">白板表面
+          <select id="surfaceSelect">
+            <option value="whiteboard">白板（白色）</option>
+            <option value="blackboard">黑板（深綠色）</option>
+          </select>
+        </label>
+        <label class="appearance-control">底紋
+          <select id="patternSelect">
+            <option value="dots">點點</option>
+            <option value="grid">格線</option>
+            <option value="none">無底紋</option>
+          </select>
+        </label>
+        <label class="appearance-control">底紋密度
+          <select id="densitySelect">
+            <option value="18">密集</option>
+            <option value="30">適中</option>
+            <option value="48">疏朗</option>
+          </select>
+        </label>
+        <div id="appearancePreview" class="appearance-preview" aria-label="白板底紋預覽"></div>
+      </div>
+      <p id="appearanceStatus" role="status" aria-live="polite"></p>
     </section>
   </main>
   <div id="pagePreview" hidden>
@@ -177,8 +209,14 @@
     const pagePreview = document.getElementById('pagePreview');
     const pagePreviewImage = document.getElementById('pagePreviewImage');
     const pagePreviewClose = document.getElementById('pagePreviewClose');
+    const surfaceSelect = document.getElementById('surfaceSelect');
+    const patternSelect = document.getElementById('patternSelect');
+    const densitySelect = document.getElementById('densitySelect');
+    const appearancePreview = document.getElementById('appearancePreview');
+    const appearanceStatus = document.getElementById('appearanceStatus');
     let pagePreviewToken = 0;
     let toolbarSettings = { order: toolbarIds.slice(), hidden: [] };
+    let boardAppearance = { surface: 'whiteboard', pattern: 'dots', spacing: 18 };
     let pageOverview = null;
 
     function normalizeSettings(settings) {
@@ -318,6 +356,46 @@
       });
     }
 
+    function renderAppearance() {
+      surfaceSelect.value = boardAppearance.surface;
+      patternSelect.value = boardAppearance.pattern;
+      densitySelect.value = String(boardAppearance.spacing || 18);
+      const dark = boardAppearance.surface === 'blackboard';
+      appearancePreview.style.backgroundColor = dark ? '#173c32' : '#ffffff';
+      if (boardAppearance.pattern === 'dots') {
+        appearancePreview.style.backgroundImage = `radial-gradient(${dark ? '#70988a' : '#8b949b'} 1px, transparent 1px)`;
+      } else if (boardAppearance.pattern === 'grid') {
+        appearancePreview.style.backgroundImage = `linear-gradient(${dark ? '#416759' : '#d5dbe0'} 1px, transparent 1px), linear-gradient(90deg, ${dark ? '#416759' : '#d5dbe0'} 1px, transparent 1px)`;
+      } else {
+        appearancePreview.style.backgroundImage = 'none';
+      }
+      appearancePreview.style.backgroundSize = `${boardAppearance.spacing}px ${boardAppearance.spacing}px`;
+    }
+
+    async function saveAppearance() {
+      const previous = boardAppearance;
+      boardAppearance = {
+        surface: surfaceSelect.value,
+        pattern: patternSelect.value,
+        spacing: Number(densitySelect.value)
+      };
+      renderAppearance();
+      try {
+        boardAppearance = await window.whiteboardApp.saveBoardAppearance(boardAppearance);
+        appearanceStatus.textContent = '設定已儲存。';
+        renderAppearance();
+      } catch (error) {
+        boardAppearance = previous;
+        renderAppearance();
+        console.error('無法儲存白板外觀設定。', error);
+        appearanceStatus.textContent = `無法儲存設定：${error.message || '請稍後再試。'}`;
+      }
+    }
+
+    surfaceSelect.addEventListener('change', saveAppearance);
+    patternSelect.addEventListener('change', saveAppearance);
+    densitySelect.addEventListener('change', saveAppearance);
+
     function setPageActionsDisabled(disabled) {
       pageAddBtn.disabled = disabled;
       pageList.querySelectorAll('button').forEach(button => {
@@ -384,8 +462,9 @@
         });
         const activePanel = tab.dataset.panel;
         const showPages = tab.dataset.panel === 'pagePanel';
-        document.getElementById('toolbarPanel').hidden = showPages;
+        document.getElementById('toolbarPanel').hidden = activePanel !== 'toolbarPanel';
         document.getElementById('pagePanel').hidden = !showPages;
+        document.getElementById('appearancePanel').hidden = activePanel !== 'appearancePanel';
         if (showPages && !pageOverview) loadPages();
       });
     });
@@ -445,8 +524,20 @@
       renderSettings();
     }
 
+    async function loadAppearance() {
+      try {
+        boardAppearance = await window.whiteboardApp.getBoardAppearance() || boardAppearance;
+        renderAppearance();
+      } catch (error) {
+        console.error('無法載入白板外觀設定。', error);
+        appearanceStatus.textContent = `無法載入設定：${error.message || '請稍後再試。'}`;
+      }
+    }
+
     renderSettings();
     loadSettings();
+    renderAppearance();
+    loadAppearance();
   </script>
 </body>
 </html>

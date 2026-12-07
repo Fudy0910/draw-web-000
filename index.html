@@ -14,6 +14,8 @@
   <link id="pwaManifest" rel="manifest" href="">
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
+  <script defer src="./node_modules/katex/dist/katex.min.js"></script>
 
   <style>
     * {
@@ -483,8 +485,11 @@
     #textBarSizeRange { width: 84px; cursor: pointer; }
     #textBarSizeVal { font-size: 12px; font-weight: 700; color: #ffc107; min-width: 38px; text-align: center; }
     #textBarFontSelect { max-width: 180px; height: 28px; border: 1px solid #5c656e; border-radius: 6px; background: #3a4146; color: #fff; padding: 0 6px; font-size: 12px; }
+    .text-format-controls button, .text-format-controls select { height: 28px; padding: 0 7px; border: 1px solid #5c656e; border-radius: 6px; background: #3a4146; color: #fff; font-size: 12px; cursor: pointer; }
+    .text-format-controls button.active { background: #1674c4; border-color: #3395ff; }
     #textKeyboardToggleBtn { height: 28px; padding: 0 8px; border: 1px solid #5c656e; background: #3a4146; color: #fff; border-radius: 6px; font-size: 14px; cursor: pointer; }
     #textKeyboardToggleBtn.active { background: #007bff; border-color: #3395ff; }
+    @media (max-width: 900px) { #textFloatingBar { max-width: calc(100vw - 72px); overflow-x: auto; } #textBarFontSelect { max-width: 120px; } }
     #textTouchKeyboard { display: none; position: absolute; left: 0; top: 0; z-index: 560; flex-direction: column; gap: 5px; width: min(680px, calc(100vw - 24px)); box-sizing: border-box; padding: 4px 10px 10px; background: rgba(43, 49, 55, 0.95); border: 1px solid #4e565e; border-radius: 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32); color: #fff; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
     #textTouchKeyboard.show { display: flex; }
     .tk-handle { display: flex; align-items: center; justify-content: space-between; height: 26px; color: #cfd6dc; font-size: 12px; cursor: grab; touch-action: none; }
@@ -794,6 +799,17 @@
         <button type="button" class="text-size-step-btn" id="textSizeIncBtn" title="放大字體">＋</button>
       </div>
       <select id="textBarFontSelect" title="文字字體" aria-label="文字字體"></select>
+      <div class="text-bar-group text-format-controls" role="group" aria-label="文字格式">
+        <button type="button" id="textBoldBtn" title="粗體" aria-label="粗體" aria-pressed="false"><strong>B</strong></button>
+        <button type="button" id="textItalicBtn" title="斜體" aria-label="斜體" aria-pressed="false"><em>I</em></button>
+        <select id="textAlignSelect" title="文字對齊" aria-label="文字對齊">
+          <option value="left">靠左</option><option value="center">置中</option><option value="right">靠右</option>
+        </select>
+        <select id="textListSelect" title="清單格式" aria-label="清單格式">
+          <option value="none">無清單</option><option value="bullet">項目符號</option><option value="number">編號</option>
+        </select>
+        <button type="button" id="textMathBtn" title="插入 LaTeX 公式" aria-label="插入 LaTeX 公式">ƒx</button>
+      </div>
       <button type="button" id="textKeyboardToggleBtn" title="觸控式鍵盤" aria-label="觸控式鍵盤" aria-pressed="false">⌨</button>
       <button type="button" id="textConfirmBtn">✓ 完成</button>
     </div>
@@ -833,6 +849,10 @@
         <button id="menuSelect">📌 選取</button>
         <button id="menuCopy">📋 複製</button>
         <button id="menuCut">✂️ 剪下</button>
+        <button id="menuGroup">🔗 群組</button>
+        <button id="menuUngroup">解除群組</button>
+        <button id="menuLayerUp">⬆ 移至最上層</button>
+        <button id="menuLayerDown">⬇ 移至最下層</button>
         <div id="menuTextSizeRow">
           <span>文字大小</span>
           <button type="button" id="menuTextSizeDec" title="縮小文字">−</button>
@@ -1348,6 +1368,11 @@
     const textSizeIncBtn = document.getElementById('textSizeIncBtn');
     const textConfirmBtn = document.getElementById('textConfirmBtn');
     const textBarFontSelect = document.getElementById('textBarFontSelect');
+    const textBoldBtn = document.getElementById('textBoldBtn');
+    const textItalicBtn = document.getElementById('textItalicBtn');
+    const textAlignSelect = document.getElementById('textAlignSelect');
+    const textListSelect = document.getElementById('textListSelect');
+    const textMathBtn = document.getElementById('textMathBtn');
     const textKeyboardToggleBtn = document.getElementById('textKeyboardToggleBtn');
     const textTouchKeyboard = document.getElementById('textTouchKeyboard');
     const inlineTextEditor = document.getElementById('inlineTextEditor');
@@ -1362,9 +1387,25 @@
     const opacitySubPanel = document.getElementById('opacitySubPanel');
     const opacityRange = document.getElementById('opacityRange');
     const opacityValText = document.getElementById('opacityValText');
+    const menuGroup = document.getElementById('menuGroup');
+    const menuUngroup = document.getElementById('menuUngroup');
+    const menuLayerUp = document.getElementById('menuLayerUp');
+    const menuLayerDown = document.getElementById('menuLayerDown');
 
     if (window.whiteboardApp) {
       minimizeBtn.hidden = false;
+      window.whiteboardApp.getBoardAppearance()
+        .then(appearance => {
+          if (appearance) {
+            applyBoardAppearance(appearance);
+          }
+        })
+        .catch(error => {
+          console.error('無法載入白板外觀設定。', error);
+        });
+      window.whiteboardApp.onBoardAppearanceUpdated(appearance => {
+        applyBoardAppearance(appearance);
+      });
       window.whiteboardApp.onMiniBackground(isDark => {
         document.body.classList.toggle('mini-dark', isDark);
       });
@@ -1573,12 +1614,14 @@
     let shapeStartPos = null;
     let zoomMode = 'in';
     let currentColor = '#000000';
+    let boardAppearance = { surface: 'whiteboard', pattern: 'dots', spacing: 18 };
     const penTypeColors = {
       normal: '#000000',
       soft: '#000000',
       highlighter: '#000000',
       sparkle: '#000000'
     };
+    const shapeColors = {};
     const penTypeSizes = {
       normal: 8,
       soft: 8,
@@ -1591,6 +1634,9 @@
     let textColor = '#000000';
     let textFontSize = 32;
     let textFontFamily = '';
+    let editingTextStyle = { bold: false, italic: false, align: 'left', listStyle: 'none', isMath: false };
+    const mathRenderCache = new Map();
+    let nextGroupId = 1;
     let activeTouchEraserPos = null;
     const penPointerSettings = new Map();
     const penPointerStreams = new Map();
@@ -1759,10 +1805,18 @@
 
     function measureTextObject(tObj) {
       const fontSize = tObj.fontSize || 32;
+      if (tObj.isMath) {
+        const cached = mathRenderCache.get(`${tObj.text}|${fontSize}|${tObj.color || '#000000'}`);
+        tObj.w = cached ? cached.width : Math.max(32, String(tObj.text || '').length * fontSize * 0.65);
+        tObj.h = cached ? cached.height : fontSize * 1.8;
+        return;
+      }
       const lineHeight = fontSize * TEXT_LINE_HEIGHT_RATIO;
-      const lines = (tObj.text || '').split('\n');
+      const lines = (tObj.text || '').split('\n').map((line, i) =>
+        (tObj.listStyle === 'bullet' ? '• ' : tObj.listStyle === 'number' ? `${i + 1}. ` : '') + line
+      );
       ctx.save();
-      ctx.font = getTextCanvasFont(fontSize, tObj.fontFamily);
+      ctx.font = `${tObj.italic ? 'italic ' : ''}${tObj.bold ? 'bold ' : ''}${getTextCanvasFont(fontSize, tObj.fontFamily)}`;
       let maxW = 0;
       lines.forEach(line => {
         maxW = Math.max(maxW, ctx.measureText(line).width);
@@ -1770,6 +1824,59 @@
       ctx.restore();
       tObj.w = Math.max(20, maxW + 10);
       tObj.h = Math.max(lineHeight + 4, lines.length * lineHeight + 4);
+    }
+
+    function renderMathObject(tObj, targetCtx) {
+      if (!window.katex) {
+        targetCtx.font = `${tObj.fontSize || 32}px "Cambria Math", serif`;
+        targetCtx.fillStyle = tObj.color || '#000000';
+        targetCtx.fillText(tObj.text || '', tObj.x + 4, tObj.y + 2);
+        return;
+      }
+      const fontSize = tObj.fontSize || 32;
+      const key = `${tObj.text}|${fontSize}|${tObj.color || '#000000'}`;
+      let entry = mathRenderCache.get(key);
+      if (!entry) {
+        const holder = document.createElement('div');
+        holder.style.cssText = `display:inline-block;position:fixed;left:-10000px;top:0;visibility:hidden;white-space:nowrap;font-size:${fontSize}px;color:${tObj.color || '#000000'}`;
+        document.body.appendChild(holder);
+        try {
+          katex.render(tObj.text || '', holder, { throwOnError: false, displayMode: true, output: 'html' });
+          const bounds = holder.getBoundingClientRect();
+          const width = Math.max(16, Math.ceil(bounds.width + 8));
+          const height = Math.max(16, Math.ceil(bounds.height + 6));
+          const styleSheet = Array.from(document.styleSheets).find(sheet => sheet.href && sheet.href.includes('katex.min.css'));
+          let cssText = '';
+          if (styleSheet) {
+            try { cssText = Array.from(styleSheet.cssRules).map(rule => rule.cssText).join('\n'); }
+            catch (error) { console.warn('無法讀取 KaTeX 樣式表，公式可能使用替代字型。', error); }
+          }
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="padding:3px 4px;white-space:nowrap;font-size:${fontSize}px;color:${tObj.color || '#000000'}"><style>${cssText}</style>${holder.innerHTML}</div></foreignObject></svg>`;
+          const image = new Image();
+          entry = { image: null, width, height };
+          mathRenderCache.set(key, entry);
+          image.onload = () => {
+            entry.image = image;
+            tObj.w = width;
+            tObj.h = height;
+            scheduleRedraw();
+          };
+          image.onerror = event => {
+            entry.failed = true;
+            console.error('LaTeX 公式無法轉換為畫布影像。', event);
+          };
+          image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+        } finally {
+          holder.remove();
+        }
+      }
+      if (entry.image) {
+        targetCtx.drawImage(entry.image, tObj.x + 2, tObj.y + 2, entry.width, entry.height);
+      } else if (entry.failed) {
+        targetCtx.font = `${fontSize}px "Cambria Math", serif`;
+        targetCtx.fillStyle = tObj.color || '#000000';
+        targetCtx.fillText(tObj.text || '', tObj.x + 4, tObj.y + 2);
+      }
     }
 
     function getTextCanvasFont(fontSize, fontFamily) {
@@ -1781,7 +1888,7 @@
     }
 
     function updateTextFloatingBarVisibility() {
-      const shouldShow = currentTool === 'text' || isEditingText;
+      const shouldShow = currentTool === 'text' || isEditingText || (currentTool === 'select' && selectedTexts.length > 0);
       textFloatingBar.classList.toggle('show', shouldShow);
       textConfirmBtn.classList.toggle('show', isEditingText);
       textTouchKeyboard.classList.toggle('show', shouldShow && textTouchKeyboard.dataset.open === '1');
@@ -1812,6 +1919,15 @@
         textBarFontSelect.appendChild(tempOption);
       }
       textBarFontSelect.value = activeFontFamily;
+      const activeStyle = isEditingText
+        ? editingTextStyle
+        : (selectedTexts.length && currentTool === 'select' ? selectedTexts[0] : editingTextStyle);
+      textBoldBtn.classList.toggle('active', !!activeStyle.bold);
+      textBoldBtn.setAttribute('aria-pressed', String(!!activeStyle.bold));
+      textItalicBtn.classList.toggle('active', !!activeStyle.italic);
+      textItalicBtn.setAttribute('aria-pressed', String(!!activeStyle.italic));
+      textAlignSelect.value = activeStyle.align || 'left';
+      textListSelect.value = activeStyle.listStyle || 'none';
       if (/^#[0-9a-fA-F]{6}$/.test(activeCol)) textCustomColorInput.value = activeCol;
       textQuickColors.querySelectorAll('.text-swatch-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.color.toLowerCase() === activeCol.toLowerCase());
@@ -1828,13 +1944,16 @@
       inlineTextEditor.style.top = (viewOffsetY + editingWorldPos.y * viewScale) + 'px';
       inlineTextEditor.style.fontSize = Math.max(8, fontSize * viewScale) + 'px';
       inlineTextEditor.style.fontFamily = fontFamily ? JSON.stringify(fontFamily) : TEXT_FONT_FAMILY;
+      inlineTextEditor.style.fontWeight = editingTextStyle.bold ? 'bold' : 'normal';
+      inlineTextEditor.style.fontStyle = editingTextStyle.italic ? 'italic' : 'normal';
+      inlineTextEditor.style.textAlign = editingTextStyle.align || 'left';
       inlineTextEditor.style.lineHeight = String(TEXT_LINE_HEIGHT_RATIO);
       inlineTextEditor.style.color = color;
       inlineTextEditor.style.padding = `${2 * viewScale}px ${4 * viewScale}px`;
       inlineTextEditor.style.transform = rotation ? `rotate(${rotation}rad)` : 'none';
       const lines = (inlineTextEditor.value || ' ').split('\n');
       ctx.save();
-      ctx.font = getTextCanvasFont(fontSize, fontFamily);
+      ctx.font = `${editingTextStyle.italic ? 'italic ' : ''}${editingTextStyle.bold ? 'bold ' : ''}${getTextCanvasFont(fontSize, fontFamily)}`;
       let maxW = 0;
       lines.forEach(line => maxW = Math.max(maxW, ctx.measureText(line || ' ').width));
       ctx.restore();
@@ -1856,10 +1975,18 @@
         textColor = existingTextObj.color || '#000000';
         textFontSize = Math.round(existingTextObj.fontSize || 32);
         textFontFamily = existingTextObj.fontFamily || '';
+        editingTextStyle = {
+          bold: !!existingTextObj.bold,
+          italic: !!existingTextObj.italic,
+          align: existingTextObj.align || 'left',
+          listStyle: existingTextObj.listStyle || 'none',
+          isMath: !!existingTextObj.isMath
+        };
         inlineTextEditor.value = existingTextObj.text || '';
       } else {
         editingWorldPos = { x: worldX, y: worldY };
         inlineTextEditor.value = '';
+        editingTextStyle = { bold: false, italic: false, align: 'left', listStyle: 'none', isMath: false };
       }
       inlineTextEditor.style.display = 'block';
       updateInlineEditorGeometry();
@@ -1883,13 +2010,14 @@
           editingTextObj.color = textColor;
           editingTextObj.fontSize = textFontSize;
           if (textFontChangedWhileEditing) editingTextObj.fontFamily = textFontFamily;
+          Object.assign(editingTextObj, editingTextStyle);
           measureTextObject(editingTextObj);
         } else {
           texts = texts.filter(t => t !== editingTextObj);
           pages[currentPageIndex].texts = texts;
         }
       } else if (hasContent) {
-        const newTextObj = { text: rawText, x: editingWorldPos.x, y: editingWorldPos.y, fontSize: textFontSize, fontFamily: textFontFamily, color: textColor, opacity: 1.0, rotation: 0 };
+        const newTextObj = { text: rawText, x: editingWorldPos.x, y: editingWorldPos.y, fontSize: textFontSize, fontFamily: textFontFamily, color: textColor, opacity: 1.0, rotation: 0, ...editingTextStyle };
         measureTextObject(newTextObj);
         texts.push(newTextObj);
         pages[currentPageIndex].texts = texts;
@@ -1985,6 +2113,8 @@
           noStartTaper: !!p.noStartTaper,
           noEndTaper: !!p.noEndTaper,
           locked: !!p.locked,
+          groupId: p.groupId || null,
+          zIndex: Number.isFinite(p.zIndex) ? p.zIndex : null,
           filled: !!p.filled,
           points: p.points.map(pt => ({ x: pt.x, y: pt.y, t: pt.t, p: pt.p }))
         })),
@@ -1998,14 +2128,23 @@
           opacity: img.opacity !== undefined ? img.opacity : 1.0,
           rotation: img.rotation || 0,
           locked: !!img.locked,
-          lockFixed: !!img.lockFixed
+          lockFixed: !!img.lockFixed,
+          groupId: img.groupId || null,
+          zIndex: Number.isFinite(img.zIndex) ? img.zIndex : null
         })),
         texts: (targetPage.texts || []).map(t => ({
           text: t.text, x: t.x, y: t.y, w: t.w, h: t.h,
           fontSize: t.fontSize, fontFamily: t.fontFamily, color: t.color,
           opacity: t.opacity !== undefined ? t.opacity : 1.0,
           rotation: t.rotation || 0,
-          locked: !!t.locked
+          locked: !!t.locked,
+          groupId: t.groupId || null,
+          zIndex: Number.isFinite(t.zIndex) ? t.zIndex : null,
+          bold: !!t.bold,
+          italic: !!t.italic,
+          align: t.align || 'left',
+          listStyle: t.listStyle || 'none',
+          isMath: !!t.isMath
         }))
       };
     }
@@ -2028,6 +2167,8 @@
         noStartTaper: !!p.noStartTaper,
         noEndTaper: !!p.noEndTaper,
         locked: !!p.locked,
+        groupId: p.groupId || null,
+        zIndex: Number.isFinite(p.zIndex) ? p.zIndex : undefined,
         filled: !!p.filled,
         points: p.points.map(pt => ({ x: pt.x, y: pt.y, t: pt.t, p: pt.p }))
       }));
@@ -2050,7 +2191,9 @@
           opacity: imgItem.opacity !== undefined ? imgItem.opacity : 1.0,
           rotation: imgItem.rotation || 0,
           locked: !!imgItem.locked,
-          lockFixed: !!imgItem.lockFixed
+          lockFixed: !!imgItem.lockFixed,
+          groupId: imgItem.groupId || null,
+          zIndex: Number.isFinite(imgItem.zIndex) ? imgItem.zIndex : undefined
         };
       });
       targetPage.texts = (snapshot.texts || []).map(t => ({
@@ -2058,7 +2201,14 @@
         fontSize: t.fontSize, fontFamily: t.fontFamily, color: t.color,
         opacity: t.opacity !== undefined ? t.opacity : 1.0,
         rotation: t.rotation || 0,
-        locked: !!t.locked
+        locked: !!t.locked,
+        groupId: t.groupId || null,
+        zIndex: Number.isFinite(t.zIndex) ? t.zIndex : undefined,
+        bold: !!t.bold,
+        italic: !!t.italic,
+        align: t.align || 'left',
+        listStyle: t.listStyle || 'none',
+        isMath: !!t.isMath
       }));
 
       if (pageIdx === currentPageIndex) {
@@ -2197,14 +2347,23 @@
           opacity: img.opacity !== undefined ? img.opacity : 1.0,
           rotation: img.rotation || 0,
           locked: !!img.locked,
-          lockFixed: !!img.lockFixed
+          lockFixed: !!img.lockFixed,
+          groupId: img.groupId || null,
+          zIndex: Number.isFinite(img.zIndex) ? img.zIndex : undefined
         })),
         texts: (page.texts || []).map(t => ({
           text: t.text, x: t.x, y: t.y, w: t.w, h: t.h,
           fontSize: t.fontSize, fontFamily: t.fontFamily, color: t.color,
           opacity: t.opacity !== undefined ? t.opacity : 1.0,
           rotation: t.rotation || 0,
-          locked: !!t.locked
+          locked: !!t.locked,
+          groupId: t.groupId || null,
+          zIndex: Number.isFinite(t.zIndex) ? t.zIndex : undefined,
+          bold: !!t.bold,
+          italic: !!t.italic,
+          align: t.align || 'left',
+          listStyle: t.listStyle || 'none',
+          isMath: !!t.isMath
         }))
       }));
 
@@ -2293,6 +2452,8 @@
               noStartTaper: !!pathObj.noStartTaper,
               noEndTaper: !!pathObj.noEndTaper,
               locked: !!pathObj.locked,
+              groupId: pathObj.groupId || null,
+              zIndex: Number.isFinite(pathObj.zIndex) ? pathObj.zIndex : undefined,
               filled: !!pathObj.filled,
               points: (pathObj.points || []).map(pt => ({ x: pt.x, y: pt.y, t: pt.t, p: pt.p }))
             };
@@ -2307,7 +2468,14 @@
               fontSize: t.fontSize, fontFamily: t.fontFamily, color: t.color,
               opacity: t.opacity !== undefined ? t.opacity : 1.0,
               rotation: t.rotation || 0,
-              locked: !!t.locked
+              locked: !!t.locked,
+              groupId: t.groupId || null,
+              zIndex: Number.isFinite(t.zIndex) ? t.zIndex : undefined,
+              bold: !!t.bold,
+              italic: !!t.italic,
+              align: t.align || 'left',
+              listStyle: t.listStyle || 'none',
+              isMath: !!t.isMath
             })),
             undoStack: [],
             redoStack: [],
@@ -2336,7 +2504,9 @@
                 opacity: imgItem.opacity !== undefined ? imgItem.opacity : 1.0,
                 rotation: imgItem.rotation || 0,
                 locked: !!imgItem.locked,
-                lockFixed: !!imgItem.lockFixed
+                lockFixed: !!imgItem.lockFixed,
+                groupId: imgItem.groupId || null,
+                zIndex: Number.isFinite(imgItem.zIndex) ? imgItem.zIndex : undefined
               });
               if (img.complete && pIdx === currentPageIndex) redraw();
             });
@@ -3106,6 +3276,24 @@
       sparkleAnimFrame = null;
     }
 
+    function getPageLayerItems() {
+      const items = [];
+      (images || []).forEach((object, index) => {
+        if (!object.isOverlay && !object.lockFixed) items.push({ type: 'image', object, baseOrder: index });
+      });
+      (texts || []).forEach((object, index) => items.push({ type: 'text', object, baseOrder: 100000 + index }));
+      (paths || []).forEach((object, index) => items.push({ type: 'path', object, baseOrder: 200000 + index }));
+      const explicitOrders = items.map(item => item.object.zIndex).filter(Number.isFinite);
+      const nextOrder = explicitOrders.length
+        ? explicitOrders.reduce((max, value) => Math.max(max, value), -Infinity) + 1
+        : 0;
+      return items.sort((a, b) => {
+        const az = Number.isFinite(a.object.zIndex) ? a.object.zIndex : explicitOrders.length ? nextOrder + a.baseOrder / 1000000 : a.baseOrder;
+        const bz = Number.isFinite(b.object.zIndex) ? b.object.zIndex : explicitOrders.length ? nextOrder + b.baseOrder / 1000000 : b.baseOrder;
+        return az - bz || a.baseOrder - b.baseOrder;
+      });
+    }
+
     function renderPageContent(targetCtx) {
       const renderImage = imgObj => {
         if (imgObj.img && imgObj.img.complete && imgObj.img.naturalWidth > 0) {
@@ -3125,10 +3313,7 @@
           targetCtx.restore();
         }
       };
-      images.filter(imgObj => !imgObj.isOverlay && imgObj.lockFixed).forEach(renderImage);
-      images.filter(imgObj => !imgObj.isOverlay && !imgObj.lockFixed).forEach(renderImage);
-
-      (texts || []).forEach(tObj => {
+      const renderText = tObj => {
         if (isEditingText && tObj === editingTextObj) return;
         if (!tObj.text) return;
         measureTextObject(tObj);
@@ -3138,23 +3323,30 @@
           const cx = tObj.x + tObj.w / 2, cy = tObj.y + tObj.h / 2;
           targetCtx.translate(cx, cy); targetCtx.rotate(tObj.rotation); targetCtx.translate(-cx, -cy);
         }
+        if (tObj.isMath) {
+          renderMathObject(tObj, targetCtx);
+          targetCtx.restore();
+          return;
+        }
         const fontSize = tObj.fontSize || 32;
         const lineHeight = fontSize * TEXT_LINE_HEIGHT_RATIO;
-        targetCtx.font = getTextCanvasFont(fontSize, tObj.fontFamily);
+        targetCtx.font = `${tObj.italic ? 'italic ' : ''}${tObj.bold ? 'bold ' : ''}${getTextCanvasFont(fontSize, tObj.fontFamily)}`;
         targetCtx.fillStyle = tObj.color || '#000000';
         targetCtx.textBaseline = 'top';
-        tObj.text.split('\n').forEach((line, i) => {
-          targetCtx.fillText(line, tObj.x + 4, tObj.y + 2 + i * lineHeight);
+        targetCtx.textAlign = ['left', 'center', 'right'].includes(tObj.align) ? tObj.align : 'left';
+        const lines = tObj.text.split('\n');
+        lines.forEach((line, i) => {
+          const prefix = tObj.listStyle === 'bullet' ? '• ' : tObj.listStyle === 'number' ? `${i + 1}. ` : '';
+          const textX = tObj.align === 'center' ? tObj.x + tObj.w / 2 : tObj.align === 'right' ? tObj.x + tObj.w - 4 : tObj.x + 4;
+          targetCtx.fillText(prefix + line, textX, tObj.y + 2 + i * lineHeight);
         });
         targetCtx.restore();
-      });
-
-      paths.forEach(p => {
+      };
+      const renderPath = p => {
         if (!p.points || p.points.length === 0) return;
         targetCtx.save();
         targetCtx.lineCap = 'round'; targetCtx.lineJoin = 'round';
-        let pathOpacity = p.opacity !== undefined ? p.opacity : 1.0;
-
+        const pathOpacity = p.opacity !== undefined ? p.opacity : 1.0;
         if (p.rotation) {
           let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
           p.points.forEach(pt => {
@@ -3164,7 +3356,6 @@
           const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
           targetCtx.translate(cx, cy); targetCtx.rotate(p.rotation); targetCtx.translate(-cx, -cy);
         }
-
         if (p.type === 'highlighter') {
           targetCtx.strokeStyle = p.color; targetCtx.lineWidth = p.size * 2.5; targetCtx.globalAlpha = 0.22 * pathOpacity;
           drawSimplePathOn(targetCtx, p.points);
@@ -3187,8 +3378,83 @@
           drawSimplePathOn(targetCtx, p.points);
         }
         targetCtx.restore();
+      };
+      images.filter(imgObj => !imgObj.isOverlay && imgObj.lockFixed).forEach(renderImage);
+      getPageLayerItems().forEach(item => {
+        if (item.type === 'image') renderImage(item.object);
+        else if (item.type === 'text') renderText(item.object);
+        else renderPath(item.object);
       });
       images.filter(imgObj => imgObj.isOverlay).forEach(renderImage);
+    }
+
+    function applyBoardAppearance(appearance) {
+      const previousSurface = boardAppearance.surface;
+      boardAppearance = {
+        surface: appearance.surface === 'blackboard' ? 'blackboard' : 'whiteboard',
+        pattern: ['dots', 'grid', 'none'].includes(appearance.pattern) ? appearance.pattern : 'dots',
+        spacing: [18, 30, 48].includes(appearance.spacing) ? appearance.spacing : 18
+      };
+      if (previousSurface !== boardAppearance.surface) {
+        const previousDefault = previousSurface === 'blackboard' ? '#ffffff' : '#000000';
+        const nextDefault = boardAppearance.surface === 'blackboard' ? '#ffffff' : '#000000';
+        if (currentColor.toLowerCase() === previousDefault) currentColor = nextDefault;
+        if (textColor.toLowerCase() === previousDefault) textColor = nextDefault;
+        Object.keys(penTypeColors).forEach(type => {
+          if (typeof penTypeColors[type] === 'string' && penTypeColors[type].toLowerCase() === previousDefault) {
+            penTypeColors[type] = nextDefault;
+          }
+        });
+        Object.keys(shapeColors).forEach(kind => {
+          if (typeof shapeColors[kind] === 'string' && shapeColors[kind].toLowerCase() === previousDefault) {
+            shapeColors[kind] = nextDefault;
+          }
+        });
+        penPointerSettings.forEach(settings => {
+          if (typeof settings.color === 'string' && settings.color.toLowerCase() === previousDefault) {
+            settings.color = nextDefault;
+          }
+        });
+      }
+      redraw();
+    }
+
+    function boardSurfaceColor() {
+      return boardAppearance.surface === 'blackboard' ? '#173c32' : '#ffffff';
+    }
+
+    function drawBoardPattern(width, height) {
+      if (boardAppearance.pattern === 'none') return;
+      const baseSpacing = [18, 30, 48].includes(boardAppearance.spacing) ? boardAppearance.spacing : 18;
+      const spacing = Math.max(baseSpacing, 6 / viewScale);
+      const left = -viewOffsetX / viewScale;
+      const top = -viewOffsetY / viewScale;
+      const right = left + width / viewScale;
+      const bottom = top + height / viewScale;
+      ctx.save();
+      ctx.translate(viewOffsetX, viewOffsetY);
+      ctx.scale(viewScale, viewScale);
+      ctx.strokeStyle = boardAppearance.surface === 'blackboard' ? 'rgba(190, 220, 207, 0.20)' : 'rgba(76, 91, 104, 0.20)';
+      ctx.fillStyle = boardAppearance.surface === 'blackboard' ? 'rgba(190, 220, 207, 0.25)' : 'rgba(76, 91, 104, 0.28)';
+      if (boardAppearance.pattern === 'grid') {
+        ctx.lineWidth = 0.7 / viewScale;
+        ctx.beginPath();
+        for (let x = Math.floor(left / spacing) * spacing; x <= right; x += spacing) {
+          ctx.moveTo(x, top); ctx.lineTo(x, bottom);
+        }
+        for (let y = Math.floor(top / spacing) * spacing; y <= bottom; y += spacing) {
+          ctx.moveTo(left, y); ctx.lineTo(right, y);
+        }
+        ctx.stroke();
+      } else {
+        const radius = Math.max(0.55, 0.8 / viewScale);
+        for (let x = Math.floor(left / spacing) * spacing; x <= right; x += spacing) {
+          for (let y = Math.floor(top / spacing) * spacing; y <= bottom; y += spacing) {
+            ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      }
+      ctx.restore();
     }
 
     function redraw() {
@@ -3200,8 +3466,9 @@
         ? `${Math.round(selectedTexts[0].fontSize || 32)}px`
         : '';
 
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = boardSurfaceColor();
       ctx.fillRect(0, 0, width, height);
+      drawBoardPattern(width, height);
 
       ctx.save();
       ctx.translate(viewOffsetX, viewOffsetY);
@@ -3644,7 +3911,62 @@
       return Math.abs(lx) <= (img.w / 2 + pad) && Math.abs(ly) <= (img.h / 2 + pad);
     }
 
+    function selectedObjects() {
+      return [...selectedPaths, ...selectedImages, ...selectedTexts];
+    }
+
+    function refreshSelectedGroupMenu() {
+      const selected = selectedObjects();
+      menuGroup.hidden = selected.length < 2;
+      menuUngroup.hidden = !selected.some(object => object.groupId);
+      const hasReorderableSelection = selected.some(object =>
+        !images.includes(object) || (!object.isOverlay && !object.lockFixed)
+      );
+      menuLayerUp.hidden = !hasReorderableSelection;
+      menuLayerDown.hidden = !hasReorderableSelection;
+    }
+
+    function groupSelectedObjects() {
+      const selected = selectedObjects();
+      if (selected.length < 2) return;
+      recordUndoStep();
+      const groupId = `group-${Date.now()}-${nextGroupId++}`;
+      selected.forEach(object => { object.groupId = groupId; });
+      pages[currentPageIndex].paths = paths;
+      pages[currentPageIndex].images = images;
+      pages[currentPageIndex].texts = texts;
+      updateGroupBounds();
+      saveProgress();
+    }
+
+    function ungroupSelectedObjects() {
+      const ids = new Set(selectedObjects().map(object => object.groupId).filter(Boolean));
+      if (!ids.size) return;
+      recordUndoStep();
+      [...paths, ...images, ...texts].forEach(object => {
+        if (ids.has(object.groupId)) object.groupId = null;
+      });
+      selectedObjects().forEach(object => { object.groupId = null; });
+      updateGroupBounds();
+      redraw();
+      saveProgress();
+    }
+
+    function reorderSelectedLayers(toFront) {
+      const selected = new Set(selectedObjects());
+      if (!selected.size) return;
+      recordUndoStep();
+      const layerItems = getPageLayerItems();
+      const ordered = layerItems.filter(item => !selected.has(item.object));
+      const moving = layerItems.filter(item => selected.has(item.object));
+      const reordered = toFront ? ordered.concat(moving) : moving.concat(ordered);
+      reordered.forEach((item, index) => { item.object.zIndex = index; });
+      redraw();
+      saveProgress();
+    }
+
     function updateGroupBounds() {
+      refreshSelectedGroupMenu();
       if (selectedPaths.length === 0 && selectedImages.length === 0 && selectedTexts.length === 0) {
         groupBounds = null; topRightMenuWrapper.style.display = 'none'; return;
       }
@@ -3730,6 +4052,22 @@
       objectMenu.classList.remove('show'); opacitySubPanel.classList.remove('show');
     });
     document.getElementById('menuCopy').addEventListener('click', () => { copySelected(); objectMenu.classList.remove('show'); opacitySubPanel.classList.remove('show'); });
+    menuGroup.addEventListener('click', () => {
+      groupSelectedObjects();
+      objectMenu.classList.remove('show');
+    });
+    menuUngroup.addEventListener('click', () => {
+      ungroupSelectedObjects();
+      objectMenu.classList.remove('show');
+    });
+    menuLayerUp.addEventListener('click', () => {
+      reorderSelectedLayers(true);
+      objectMenu.classList.remove('show');
+    });
+    menuLayerDown.addEventListener('click', () => {
+      reorderSelectedLayers(false);
+      objectMenu.classList.remove('show');
+    });
     document.getElementById('menuCut').addEventListener('click', () => {
       recordUndoStep();
       copySelected();
@@ -3757,13 +4095,16 @@
       clipboard.paths = JSON.parse(JSON.stringify(selectedPaths));
       clipboard.images = selectedImages.map(img => ({
         x: img.x, y: img.y, w: img.w, h: img.h, src: img.src, isOverlay: !!img.isOverlay,
-        opacity: img.opacity, rotation: img.rotation || 0
+        opacity: img.opacity, rotation: img.rotation || 0, groupId: img.groupId || null,
+        zIndex: Number.isFinite(img.zIndex) ? img.zIndex : undefined
       }));
       clipboard.texts = selectedTexts.map(t => ({
         text: t.text, x: t.x, y: t.y, w: t.w, h: t.h,
         fontSize: t.fontSize, fontFamily: t.fontFamily, color: t.color,
         opacity: t.opacity !== undefined ? t.opacity : 1.0,
-        rotation: t.rotation || 0
+        rotation: t.rotation || 0, groupId: t.groupId || null,
+        bold: !!t.bold, italic: !!t.italic, align: t.align || 'left',
+        listStyle: t.listStyle || 'none', isMath: !!t.isMath
       }));
     }
 
@@ -3773,6 +4114,13 @@
       const targetPage = pages[targetPageIdx];
       recordUndoStep(targetPageIdx);
       selectedPaths = []; selectedImages = [];
+      selectedTexts = [];
+      const copiedGroupIds = new Map();
+      const remapGroupId = groupId => {
+        if (!groupId) return null;
+        if (!copiedGroupIds.has(groupId)) copiedGroupIds.set(groupId, `group-${Date.now()}-${nextGroupId++}`);
+        return copiedGroupIds.get(groupId);
+      };
 
       let minX = Infinity, minY = Infinity;
       clipboard.paths.forEach(p => p.points.forEach(pt => { if (pt.x < minX) minX = pt.x; if (pt.y < minY) minY = pt.y; }));
@@ -3792,6 +4140,7 @@
       clipboard.paths.forEach(p => {
         const newP = JSON.parse(JSON.stringify(p));
         newP.points.forEach(pt => { pt.x += offsetX; pt.y += offsetY; });
+        newP.groupId = remapGroupId(newP.groupId);
         targetPage.paths.push(newP);
         selectedPaths.push(newP);
       });
@@ -3809,7 +4158,8 @@
           src: item.src,
           isOverlay: !!item.isOverlay,
           opacity: item.opacity !== undefined ? item.opacity : 1.0,
-          rotation: item.rotation || 0
+          rotation: item.rotation || 0,
+          groupId: remapGroupId(item.groupId)
         };
         targetPage.images.push(newImgObj);
         selectedImages.push(newImgObj);
@@ -3826,7 +4176,10 @@
           fontFamily: item.fontFamily,
           color: item.color,
           opacity: item.opacity !== undefined ? item.opacity : 1.0,
-          rotation: item.rotation || 0
+          rotation: item.rotation || 0,
+          groupId: remapGroupId(item.groupId),
+          bold: !!item.bold, italic: !!item.italic, align: item.align || 'left',
+          listStyle: item.listStyle || 'none', isMath: !!item.isMath
         };
         measureTextObject(newTextObj);
         targetPage.texts.push(newTextObj);
@@ -3836,6 +4189,11 @@
       paths = targetPage.paths;
       images = targetPage.images;
       texts = targetPage.texts;
+      const currentLayerItems = getPageLayerItems();
+      currentLayerItems.forEach((item, index) => { item.object.zIndex = index; });
+      selectedObjects().forEach((object, index) => {
+        object.zIndex = currentLayerItems.length + index;
+      });
       updateGroupBounds();
       prepareTransformBackup();
       redraw();
@@ -4396,7 +4754,7 @@
     function setPenType(type) {
       cancelEyedropper();
       const wasEraser = (currentTool === 'eraser');
-      penTypeColors[penType] = currentColor;
+      if (currentTool === 'pen') penTypeColors[penType] = currentColor;
       penTypeSizes[penType] = penSize;
       currentTool = 'pen'; selectToolBtn.classList.remove('active'); zoomMenuBtn.classList.remove('active'); textToolBtn.classList.remove('active');
       penType = type;
@@ -4538,6 +4896,8 @@
       shapeKind = kind;
       shapeFilled = filled;
       currentTool = 'shape';
+      currentColor = shapeColors[kind] || (boardAppearance.surface === 'blackboard' ? '#ffffff' : '#000000');
+      shapeColors[kind] = currentColor;
       selectToolBtn.classList.remove('active'); zoomMenuBtn.classList.remove('active');
       textToolBtn.classList.remove('active'); penMenuBtn.classList.remove('active');
       eraserMenuBtn.classList.remove('active'); shapeMenuBtn.classList.add('active');
@@ -4636,8 +4996,12 @@
 
     function applyPenColor(newColor) {
       currentColor = newColor;
+      if (currentTool === 'shape') {
+        shapeColors[shapeKind] = newColor;
+        return;
+      }
       penTypeColors[penType] = newColor;
-      if (lastActivePenPointerId !== null) {
+      if (currentTool === 'pen' && lastActivePenPointerId !== null) {
         const settings = penPointerSettings.get(lastActivePenPointerId);
         if (settings) settings.color = newColor;
       }
@@ -4704,6 +5068,49 @@
       saveProgress();
     }
 
+    function applyTextStyleChange(property, value) {
+      if (isEditingText) {
+        editingTextStyle[property] = value;
+        if (editingTextObj) {
+          editingTextObj[property] = value;
+          measureTextObject(editingTextObj);
+        }
+        updateInlineEditorGeometry();
+        updateTextFloatingBarVisibility();
+        redraw();
+        return;
+      }
+      if (selectedTexts.length === 0) return;
+      recordUndoStep();
+      selectedTexts.forEach(text => {
+        text[property] = value;
+        measureTextObject(text);
+      });
+      pages[currentPageIndex].texts = texts;
+      updateGroupBounds();
+      updateTextFloatingBarVisibility();
+      redraw();
+      saveProgress();
+    }
+
+    function insertMathFormula() {
+      const formula = prompt('輸入 LaTeX 公式：', '');
+      if (formula === null || !formula.trim()) return;
+      if (!isEditingText) {
+        if (selectedTexts.length === 1 && currentTool === 'select') {
+          openInlineTextEditor(selectedTexts[0].x, selectedTexts[0].y, selectedTexts[0]);
+        } else {
+          const rect = canvas.getBoundingClientRect();
+          const center = screenToWorld(rect.width / 2, rect.height / 2);
+          openInlineTextEditor(center.x, center.y);
+        }
+      }
+      editingTextStyle.isMath = true;
+      inlineTextEditor.value = formula.trim();
+      updateInlineEditorGeometry();
+      inlineTextEditor.focus();
+    }
+
     document.getElementById('menuTextSizeDec').addEventListener('click', e => {
       e.stopPropagation();
       adjustSelectedTextFontSize(-4);
@@ -4723,6 +5130,11 @@
     textCustomColorInput.addEventListener('input', e => applyTextColorChange(e.target.value));
     textBarSizeRange.addEventListener('input', e => applyTextFontSizeChange(parseInt(e.target.value, 10)));
     textBarFontSelect.addEventListener('change', e => applyTextFontFamilyChange(e.target.value));
+    textBoldBtn.addEventListener('click', e => { e.stopPropagation(); applyTextStyleChange('bold', !textBoldBtn.classList.contains('active')); });
+    textItalicBtn.addEventListener('click', e => { e.stopPropagation(); applyTextStyleChange('italic', !textItalicBtn.classList.contains('active')); });
+    textAlignSelect.addEventListener('change', e => applyTextStyleChange('align', e.target.value));
+    textListSelect.addEventListener('change', e => applyTextStyleChange('listStyle', e.target.value));
+    textMathBtn.addEventListener('click', e => { e.stopPropagation(); insertMathFormula(); });
     textSizeDecBtn.addEventListener('click', e => { e.stopPropagation(); applyTextFontSizeChange(textFontSize - 4); });
     textSizeIncBtn.addEventListener('click', e => { e.stopPropagation(); applyTextFontSizeChange(textFontSize + 4); });
     textConfirmBtn.addEventListener('click', e => { e.stopPropagation(); commitInlineTextEditor(false); });
@@ -5271,8 +5683,9 @@
     }
 
     function hitTestTextObject(pos) {
-      for (let i = (texts || []).length - 1; i >= 0; i--) {
-        const t = texts[i];
+      const layerTexts = getPageLayerItems().filter(item => item.type === 'text').reverse();
+      for (const item of layerTexts) {
+        const t = item.object;
         measureTextObject(t);
         if (isPointInRotatedRect(pos.x, pos.y, t, 4 / viewScale)) return t;
       }
@@ -5281,34 +5694,31 @@
 
     function hitTestObject(pos) {
       const hitRadius = 18 / viewScale;
-      for (let i = paths.length - 1; i >= 0; i--) {
-        const p = paths[i];
-        if (!p.points || p.points.length === 0) continue;
+      const isPathHit = p => {
+        if (!p.points || p.points.length === 0) return false;
         if (p.rotation) bakePathRotation(p);
         const strokeHalfW = (p.type === 'highlighter' ? p.size * 2.5 : p.size) * 0.5;
         const threshold = Math.max(hitRadius, strokeHalfW);
-        if (p.points.length === 1) {
-          if (Math.hypot(p.points[0].x - pos.x, p.points[0].y - pos.y) <= threshold) {
-            return { type: 'path', obj: p };
-          }
-        } else {
-          if (p.type === 'shape' && p.filled && isPointInPolygon(pos, p.points)) {
-            return { type: 'path', obj: p };
-          }
-          for (let j = 0; j < p.points.length - 1; j++) {
-            const a = p.points[j];
-            const b = p.points[j + 1];
-            if (distToSegment(pos.x, pos.y, a.x, a.y, b.x, b.y) <= threshold) {
-              return { type: 'path', obj: p };
-            }
-          }
-        }
-      }
-      const hitText = hitTestTextObject(pos);
-      if (hitText) return { type: 'text', obj: hitText };
+        if (p.points.length === 1) return Math.hypot(p.points[0].x - pos.x, p.points[0].y - pos.y) <= threshold;
+        if (p.type === 'shape' && p.filled && isPointInPolygon(pos, p.points)) return true;
+        return p.points.slice(1).some((point, index) => {
+          const previous = p.points[index];
+          return distToSegment(pos.x, pos.y, previous.x, previous.y, point.x, point.y) <= threshold;
+        });
+      };
       for (let i = images.length - 1; i >= 0; i--) {
-        const img = images[i];
-        if (isPointInRotatedRect(pos.x, pos.y, img, 0) && !img.lockFixed) return { type: 'image', obj: img };
+        const image = images[i];
+        if (image.isOverlay && isPointInRotatedRect(pos.x, pos.y, image, 0)) return { type: 'image', obj: image };
+      }
+      const items = getPageLayerItems();
+      for (let i = items.length - 1; i >= 0; i--) {
+        const item = items[i];
+        if (item.type === 'path' && isPathHit(item.object)) return { type: 'path', obj: item.object };
+        if (item.type === 'text') {
+          measureTextObject(item.object);
+          if (isPointInRotatedRect(pos.x, pos.y, item.object, 4 / viewScale)) return { type: 'text', obj: item.object };
+        }
+        if (item.type === 'image' && isPointInRotatedRect(pos.x, pos.y, item.object, 0)) return { type: 'image', obj: item.object };
       }
       return null;
     }
@@ -5442,9 +5852,13 @@
         const hit = hitTestObject(pos);
         if (hit) {
           pendingHistorySnapshot = capturePageState();
-          selectedPaths = hit.type === 'path' ? [hit.obj] : [];
-          selectedImages = hit.type === 'image' ? [hit.obj] : [];
-          selectedTexts = hit.type === 'text' ? [hit.obj] : [];
+          const hitGroupId = hit.obj.groupId;
+          const groupMembers = hitGroupId
+            ? [...paths, ...images, ...texts].filter(object => object.groupId === hitGroupId)
+            : [hit.obj];
+          selectedPaths = groupMembers.filter(object => paths.includes(object));
+          selectedImages = groupMembers.filter(object => images.includes(object));
+          selectedTexts = groupMembers.filter(object => texts.includes(object));
           updateGroupBounds(); prepareTransformBackup();
           interactionState = hasLockedSelection() ? null : 'dragging';
           dragStartX = pos.x; dragStartY = pos.y;
@@ -5823,6 +6237,12 @@
               box.minY < selectionBox.y + selectionBox.h &&
               box.maxY > selectionBox.y;
           });
+          const selectedGroupIds = new Set(selectedObjects().map(object => object.groupId).filter(Boolean));
+          if (selectedGroupIds.size) {
+            selectedPaths = paths.filter(object => selectedPaths.includes(object) || selectedGroupIds.has(object.groupId));
+            selectedImages = images.filter(object => selectedImages.includes(object) || selectedGroupIds.has(object.groupId));
+            selectedTexts = texts.filter(object => selectedTexts.includes(object) || selectedGroupIds.has(object.groupId));
+          }
           updateGroupBounds(); selectionBox = null; prepareTransformBackup(); redraw();
         }
       } else if (isDrawing) {

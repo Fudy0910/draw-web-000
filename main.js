@@ -503,6 +503,39 @@ ipcMain.handle('app:save-toolbar-settings', async (_event, settings) => {
   return normalizedSettings;
 });
 
+function normalizeBoardAppearance(appearance) {
+  if (!appearance || !['whiteboard', 'blackboard'].includes(appearance.surface) ||
+      !['dots', 'grid', 'none'].includes(appearance.pattern)) {
+    throw new Error('白板外觀設定格式無效。');
+  }
+  const allowedSpacing = [18, 30, 48];
+  const spacing = allowedSpacing.includes(appearance.spacing) ? appearance.spacing : 18;
+  return { surface: appearance.surface, pattern: appearance.pattern, spacing };
+}
+
+ipcMain.handle('app:get-board-appearance', async () => {
+  try {
+    const contents = await fs.readFile(path.join(app.getPath('userData'), 'board-appearance.json'), 'utf8');
+    return normalizeBoardAppearance(JSON.parse(contents));
+  } catch (error) {
+    if (error.code === 'ENOENT') return { surface: 'whiteboard', pattern: 'dots', spacing: 18 };
+    throw error;
+  }
+});
+
+ipcMain.handle('app:save-board-appearance', async (_event, appearance) => {
+  const normalized = normalizeBoardAppearance(appearance);
+  await fs.writeFile(
+    path.join(app.getPath('userData'), 'board-appearance.json'),
+    JSON.stringify(normalized, null, 2),
+    'utf8'
+  );
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('app:board-appearance-updated', normalized);
+  }
+  return normalized;
+});
+
 function requestPageRenderer(action, data = {}) {
   if (!mainWindow || mainWindow.isDestroyed()) {
     throw new Error('白板尚未啟動，無法管理頁面。');

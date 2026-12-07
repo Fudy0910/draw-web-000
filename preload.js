@@ -28,6 +28,13 @@ contextBridge.exposeInMainWorld('whiteboardApp', {
   convertOfficeToPdf: (name, data) => ipcRenderer.invoke('file:convert-office-to-pdf', name, data),
   getToolbarSettings: () => ipcRenderer.invoke('app:get-toolbar-settings'),
   saveToolbarSettings: settings => ipcRenderer.invoke('app:save-toolbar-settings', settings),
+  getBoardAppearance: () => ipcRenderer.invoke('app:get-board-appearance'),
+  saveBoardAppearance: appearance => ipcRenderer.invoke('app:save-board-appearance', appearance),
+  onBoardAppearanceUpdated: callback => {
+    const listener = (_event, appearance) => callback(appearance);
+    ipcRenderer.on('app:board-appearance-updated', listener);
+    return () => ipcRenderer.removeListener('app:board-appearance-updated', listener);
+  },
   getPages: () => ipcRenderer.invoke('app:get-pages'),
   addPage: () => ipcRenderer.invoke('app:add-page'),
   deletePage: pageIndex => ipcRenderer.invoke('app:delete-page', pageIndex),

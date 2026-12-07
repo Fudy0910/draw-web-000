@@ -41,11 +41,15 @@
       "preload.js",
       "settings.html",
       "app-icon.png",
-      "package.json"
+      "package.json",
+      "node_modules/katex/**"
     ]
   },
   "devDependencies": {
     "electron": "^39.2.7",
     "electron-builder": "^26.0.12"
+  },
+  "dependencies": {
+    "katex": "^0.19.1"
   }
 }
