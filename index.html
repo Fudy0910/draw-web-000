@@ -1486,9 +1486,16 @@
     closeBtn.addEventListener('click', async () => {
       let shouldSave;
       try {
-        shouldSave = window.whiteboardApp
-          ? await window.whiteboardApp.confirmClose()
-          : confirm('即將關閉白板，是否儲存？');
+        let choice;
+        if (window.whiteboardApp) {
+          choice = await window.whiteboardApp.confirmClose();
+        } else if (confirm('即將關閉白板，是否儲存？')) {
+          choice = 0;
+        } else {
+          choice = confirm('不儲存直接關閉白板？') ? 1 : 2;
+        }
+        if (choice === 2) return;
+        shouldSave = choice === 0;
       } catch (error) {
         console.error('無法確認白板關閉選項。', error);
         alert(error.message || '無法確認白板關閉選項。');
@@ -2042,7 +2049,8 @@
           isOverlay: !!imgItem.isOverlay,
           opacity: imgItem.opacity !== undefined ? imgItem.opacity : 1.0,
           rotation: imgItem.rotation || 0,
-          locked: !!imgItem.locked
+          locked: !!imgItem.locked,
+          lockFixed: !!imgItem.lockFixed
         };
       });
       targetPage.texts = (snapshot.texts || []).map(t => ({
@@ -3117,7 +3125,8 @@
           targetCtx.restore();
         }
       };
-      images.filter(imgObj => !imgObj.isOverlay).forEach(renderImage);
+      images.filter(imgObj => !imgObj.isOverlay && imgObj.lockFixed).forEach(renderImage);
+      images.filter(imgObj => !imgObj.isOverlay && !imgObj.lockFixed).forEach(renderImage);
 
       (texts || []).forEach(tObj => {
         if (isEditingText && tObj === editingTextObj) return;
@@ -5299,7 +5308,7 @@
       if (hitText) return { type: 'text', obj: hitText };
       for (let i = images.length - 1; i >= 0; i--) {
         const img = images[i];
-        if (isPointInRotatedRect(pos.x, pos.y, img, 0)) return { type: 'image', obj: img };
+        if (isPointInRotatedRect(pos.x, pos.y, img, 0) && !img.lockFixed) return { type: 'image', obj: img };
       }
       return null;
     }
@@ -5776,6 +5785,7 @@
         } else if (isSelecting) {
           isSelecting = false;
           selectedImages = images.filter(img => {
+            if (img.lockFixed) return false;
             const box = getRotatedRectAABB(img);
             return (
               box.minX < selectionBox.x + selectionBox.w &&
@@ -6454,8 +6464,8 @@
       if (paths.length !== pCount) changed = true;
 
       const imgCount = images.length;
-      images = images.filter(img => !circleIntersectsRotatedRect(pos1.x, pos1.y, eraserRadius, img) &&
-        (pos1.x === pos2.x && pos1.y === pos2.y || !segmentIntersectsRotatedRect(pos1, pos2, img, eraserRadius)));
+      images = images.filter(img => img.lockFixed || (!circleIntersectsRotatedRect(pos1.x, pos1.y, eraserRadius, img) &&
+        (pos1.x === pos2.x && pos1.y === pos2.y || !segmentIntersectsRotatedRect(pos1, pos2, img, eraserRadius))));
       if (images.length !== imgCount) changed = true;
 
       const textCount = texts.length;

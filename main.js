@@ -572,11 +572,11 @@ ipcMain.handle('app:confirm-close', async event => {
     type: 'question',
     title: '數位白板',
     message: '即將關閉白板，是否儲存？',
-    buttons: ['是', '否'],
+    buttons: ['是', '否', '取消'],
     defaultId: 0,
-    cancelId: 1
+    cancelId: 2
   });
-  return response === 0;
+  return response;
 });
 
 ipcMain.handle('app:confirm-open-file', async (event, options) => {
