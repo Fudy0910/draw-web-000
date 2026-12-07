@@ -869,7 +869,7 @@
 
   <canvas id="snippingLayer"></canvas>
 
-  <input type="file" id="filePickerInput" accept=".dwb,application/vnd.fudy.whiteboard+json,.pdf,application/pdf,image/*" multiple style="display:none;">
+  <input type="file" id="filePickerInput" accept=".dwb,application/vnd.fudy.whiteboard+json,.pdf,application/pdf,image/*,.odp,.otp,.odt,.ods,.odg,.ppt,.pptx,.pps,.ppsx,.doc,.docx,.xls,.xlsx" multiple style="display:none;">
 
   <div class="toolbar" id="mainToolbar">
     <button id="closeBtn" data-toolbar-setting="close" class="close-btn" title="關閉白板">
@@ -2780,6 +2780,26 @@
       });
     }
 
+    const officeExtRegex = /\.(odp|otp|odt|ods|odg|ppt|pptx|pps|ppsx|doc|docx|xls|xlsx)$/i;
+
+    async function importOfficeFile(file) {
+      if (!window.whiteboardApp || !window.whiteboardApp.convertOfficeToPdf) {
+        alert('此環境不支援開啟 Office 文件，請改用桌面版應用程式。');
+        return;
+      }
+      showLoadingToast(`正在以 OpenOffice 轉換：${file.name}...`);
+      try {
+        const pdfBytes = await window.whiteboardApp.convertOfficeToPdf(file.name, await file.arrayBuffer());
+        const pdfName = file.name.replace(/\.[^.]+$/, '.pdf');
+        await importPdfFile(new File([pdfBytes], pdfName, { type: 'application/pdf' }));
+      } catch (error) {
+        console.error('文件轉換失敗。', error);
+        alert(`無法開啟文件「${file.name}」：${error.message || '轉換失敗。'}`);
+      } finally {
+        hideLoadingToast();
+      }
+    }
+
     async function importPdfFile(file) {
       if (!window.pdfjsLib) {
         alert("PDF 解析模組尚未載入完成，請確認網路連線後再試一次。");
@@ -2935,7 +2955,7 @@
       let imgOffset = 0;
       let hasUnsupported = false;
 
-      if (fromExternal && files.some(file => /\.(dwb|pdf)$/i.test(file.name) ||
+      if (fromExternal && files.some(file => /\.(dwb|pdf)$/i.test(file.name) || officeExtRegex.test(file.name) ||
           (file.type && file.type.startsWith('image/')) || imageExtRegex.test(file.name))) {
         pages = [createEmptyPage()];
         switchPage(0, false);
@@ -2951,6 +2971,8 @@
           await importWhiteboardFile(file);
         } else if (isPdf) {
           await importPdfFile(file);
+        } else if (officeExtRegex.test(file.name)) {
+          await importOfficeFile(file);
         } else if (isImg) {
           showLoadingToast(`正在載入圖片：${file.name}...`);
           await importImageFile(file, dropPos, imgOffset++, centerOnPage);
@@ -2962,7 +2984,7 @@
 
       saveProgress();
       if (hasUnsupported) {
-        alert("部分檔案格式不支援！請選擇 PDF 或圖片檔（JPG、PNG、WEBP、GIF 等）。");
+        alert("部分檔案格式不支援！請選擇 PDF、圖片檔（JPG、PNG、WEBP、GIF 等）或 OpenOffice 文件（ODP、ODT、PPT 等）。");
       }
     }
 

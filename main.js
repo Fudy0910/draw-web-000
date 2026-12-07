@@ -1,5 +1,6 @@
 const { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, screen, shell, Tray } = require('electron');
 const path = require('path');
+const os = require('os');
 const { spawn } = require('child_process');
 const fs = require('fs/promises');
 const packageMetadata = require('./package.json');
@@ -114,8 +115,10 @@ function Test-Presentation($h) {
 function Find-Target {
   $fg = [Win32]::GetForegroundWindow()
   if (Test-Presentation $fg) { return $fg }
-  foreach ($h in [Win32]::VisibleWindowsOfClass('screenClass')) {
-    if (Test-Presentation $h) { return $h }
+  foreach ($cls in 'screenClass','SALFRAME') {
+    foreach ($h in [Win32]::VisibleWindowsOfClass($cls)) {
+      if (Test-Presentation $h) { return $h }
+    }
   }
   return [IntPtr]::Zero
 }
@@ -156,7 +159,7 @@ if (!hasSingleInstanceLock) {
   });
 }
 
-const OPENABLE_FILE_REGEX = /\.(dwb|pdf|jpe?g|png|gif|webp|bmp|svg|ico|heic|heif|tiff?)$/i;
+const OPENABLE_FILE_REGEX = /\.(dwb|pdf|jpe?g|png|gif|webp|bmp|svg|ico|heic|heif|tiff?|odp|otp|odt|ods|odg|ppt|pptx|pps|ppsx|doc|docx|xls|xlsx)$/i;
 
 function findOpenableFileArgs(argv) {
   return argv.slice(1).filter(arg => typeof arg === 'string' && OPENABLE_FILE_REGEX.test(arg));
@@ -759,6 +762,204 @@ ipcMain.handle('file:save-whiteboard', async (event, content) => {
     .catch(error => console.error('無法儲存上次儲存位置。', error));
   return { canceled: false, filePath: outputPath };
 });
+
+const OFFICE_EXT_REGEX = /\.(odp|otp|odt|ods|odg|ppt|pptx|pps|ppsx|doc|docx|xls|xlsx)$/i;
+
+async function findOfficeExecutable() {
+  const candidates = [];
+  if (process.env.SOFFICE_PATH) candidates.push(process.env.SOFFICE_PATH);
+  const roots = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.ProgramW6432]
+    .filter(Boolean);
+  for (const root of new Set(roots)) {
+    let names = [];
+    try { names = await fs.readdir(root); } catch (_) {}
+    for (const name of names) {
+      if (/^(OpenOffice|LibreOffice)/i.test(name)) {
+        candidates.push(path.join(root, name, 'program', 'soffice.exe'));
+      }
+    }
+  }
+  if (process.platform !== 'win32') {
+    candidates.push('/usr/bin/soffice', '/usr/bin/libreoffice', '/Applications/OpenOffice.app/Contents/MacOS/soffice',
+      '/Applications/LibreOffice.app/Contents/MacOS/soffice');
+  }
+  for (const candidate of candidates) {
+    try {
+      await fs.access(candidate);
+      return candidate;
+    } catch (_) {}
+  }
+  return null;
+}
+
+const OFFICE_TIMEOUT_MS = 180000;
+const PYUNO_CONVERT_SCRIPT = String.raw`
+import sys, time, uno
+from com.sun.star.beans import PropertyValue
+
+def pv(n, v):
+    p = PropertyValue()
+    p.Name = n
+    p.Value = v
+    return p
+
+pipe, src, dst = sys.argv[1:4]
+local = uno.getComponentContext()
+resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
+ctx = None
+for _ in range(240):
+    try:
+        ctx = resolver.resolve("uno:pipe,name=%s;urp;StarOffice.ComponentContext" % pipe)
+        break
+    except Exception:
+        time.sleep(0.5)
+if ctx is None:
+    sys.exit(2)
+desktop = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+doc = desktop.loadComponentFromURL(uno.systemPathToFileUrl(src), "_blank", 0, (pv("Hidden", True),))
+if doc is None:
+    sys.exit(3)
+if doc.supportsService("com.sun.star.presentation.PresentationDocument"):
+    flt = "impress_pdf_Export"
+elif doc.supportsService("com.sun.star.sheet.SpreadsheetDocument"):
+    flt = "calc_pdf_Export"
+elif doc.supportsService("com.sun.star.drawing.DrawingDocument"):
+    flt = "draw_pdf_Export"
+else:
+    flt = "writer_pdf_Export"
+doc.storeToURL(uno.systemPathToFileUrl(dst), (pv("FilterName", flt),))
+doc.close(True)
+try:
+    desktop.terminate()
+except Exception:
+    pass
+`;
+
+const OFFICE_FIRST_START_REGISTRY = `<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<item oor:path="/org.openoffice.Setup/Office"><prop oor:name="FirstStartWizardCompleted" oor:op="fuse"><value>true</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="FirstRun" oor:op="fuse"><value>false</value></prop></item>
+</oor:items>
+`;
+
+function killProcessTree(child) {
+  if (!child.pid) return;
+  if (process.platform === 'win32') {
+    spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => {});
+  } else {
+    child.kill();
+  }
+}
+
+function runOfficeProcess(command, args, options = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { windowsHide: true, stdio: 'ignore', ...options });
+    const timer = setTimeout(() => {
+      killProcessTree(child);
+      reject(new Error('轉換文件逾時。'));
+    }, OFFICE_TIMEOUT_MS);
+    child.on('error', error => { clearTimeout(timer); reject(error); });
+    child.on('exit', () => { clearTimeout(timer); resolve(child); });
+  });
+}
+
+async function convertWithPyUno(soffice, workDir, profileDir, profileUrl, inputPath, outputPath) {
+  const programDir = path.dirname(soffice);
+  let pythonCore;
+  try {
+    pythonCore = (await fs.readdir(programDir)).find(name => /^python-core/i.test(name));
+  } catch (_) {}
+  const pythonExe = path.join(programDir, 'python.exe');
+  if (!pythonCore || process.platform !== 'win32') return;
+  try { await fs.access(pythonExe); } catch (_) { return; }
+
+  const scriptPath = path.join(workDir, 'convert.py');
+  await fs.writeFile(scriptPath, PYUNO_CONVERT_SCRIPT, 'ascii');
+  // 全新設定檔會先跳出首次啟動精靈而不開放連線，預先標記為已完成。
+  const userDir = path.join(profileDir, 'user');
+  await fs.mkdir(userDir, { recursive: true });
+  await fs.writeFile(path.join(userDir, 'registrymodifications.xcu'), OFFICE_FIRST_START_REGISTRY, { flag: 'wx' }).catch(() => {});
+  const pipeName = `whiteboard_${process.pid}_${Date.now()}`;
+  let server = null;
+  let stopped = false;
+  let restarts = 0;
+  // 全新的設定檔第一次啟動時 OpenOffice 會初始化後自行結束，需要重新啟動才會開始接受連線。
+  const startServer = () => {
+    server = spawn(soffice, [
+      `-env:UserInstallation=${profileUrl}`,
+      '-headless', '-nologo', '-norestore', '-nolockcheck',
+      `-accept=pipe,name=${pipeName};urp;`
+    ], { windowsHide: true, stdio: 'ignore' });
+    const child = server;
+    child.on('error', () => {});
+    child.on('exit', () => {
+      if (!stopped && server === child && restarts++ < 3) startServer();
+    });
+  };
+  startServer();
+  const coreDir = path.join(programDir, pythonCore);
+  try {
+    await runOfficeProcess(pythonExe, [scriptPath, pipeName, inputPath, outputPath], {
+      env: {
+        ...process.env,
+        PYTHONHOME: coreDir,
+        PYTHONPATH: [programDir, path.join(coreDir, 'lib'), path.join(coreDir, 'lib', 'site-packages')].join(path.delimiter),
+        PATH: `${programDir}${path.delimiter}${process.env.PATH || ''}`
+      }
+    });
+  } finally {
+    stopped = true;
+    killProcessTree(server);
+  }
+}
+
+let officeConversionQueue = Promise.resolve();
+
+// 以 OpenOffice／LibreOffice 無介面模式把文件轉成 PDF，讓白板用既有的 PDF 匯入流程開啟。
+ipcMain.handle('file:convert-office-to-pdf', (_event, name, data) => {
+  const task = officeConversionQueue.then(() => convertOfficeToPdf(name, data));
+  officeConversionQueue = task.catch(() => {});
+  return task;
+});
+
+async function convertOfficeToPdf(name, data) {
+  if (typeof name !== 'string' || !OFFICE_EXT_REGEX.test(name) || !data) {
+    throw new Error('不支援的文件格式。');
+  }
+  const soffice = await findOfficeExecutable();
+  if (!soffice) {
+    throw new Error('找不到 OpenOffice 或 LibreOffice，請先安裝後再開啟此文件。');
+  }
+
+  const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'whiteboard-office-'));
+  try {
+    const inputPath = path.join(workDir, `input${path.extname(name).toLowerCase()}`);
+    await fs.writeFile(inputPath, Buffer.from(data));
+    const profileDir = path.join(app.getPath('userData'), 'office-profile');
+    const profileUrl = `file:///${profileDir.replace(/\\/g, '/').replace(/^\//, '')}`;
+
+    const outputPath = path.join(workDir, 'input.pdf');
+    const readOutput = () => fs.readFile(outputPath).catch(() => null);
+
+    // OpenOffice 沒有 --convert-to（會一直掛著不退出），必須走內建 Python-UNO；LibreOffice 則先用 --convert-to，失敗再退回 UNO。
+    if (!/OpenOffice/i.test(soffice)) {
+      await runOfficeProcess(soffice, [
+        `-env:UserInstallation=${profileUrl}`,
+        '--headless', '--norestore', '--nolockcheck',
+        '--convert-to', 'pdf', '--outdir', workDir, inputPath
+      ]);
+    }
+    let pdf = await readOutput();
+    if (!pdf) {
+      await convertWithPyUno(soffice, workDir, profileDir, profileUrl, inputPath, outputPath);
+      pdf = await readOutput();
+    }
+    if (!pdf) throw new Error('OpenOffice 無法轉換此文件。');
+    return pdf;
+  } finally {
+    fs.rm(workDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
 
 ipcMain.handle('app:hide-to-tray', () => {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();

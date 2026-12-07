@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('whiteboardApp', {
     return () => ipcRenderer.removeListener('app:show-canvas', listener);
   },
   saveWhiteboardFile: content => ipcRenderer.invoke('file:save-whiteboard', content),
+  convertOfficeToPdf: (name, data) => ipcRenderer.invoke('file:convert-office-to-pdf', name, data),
   getToolbarSettings: () => ipcRenderer.invoke('app:get-toolbar-settings'),
   saveToolbarSettings: settings => ipcRenderer.invoke('app:save-toolbar-settings', settings),
   getPages: () => ipcRenderer.invoke('app:get-pages'),
