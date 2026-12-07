@@ -366,6 +366,11 @@
     .dropdown-container.show-sub .sub-menu { display: flex; }
     .sub-menu button { background: #444; width: 48px; height: 48px; border-radius: 11px; justify-content: center; padding: 0; font-size: 16px; }
     .sub-menu button.active { background: #007bff; }
+    #shapeSubMenu { max-height: calc(100vh - 24px); overflow-y: auto; }
+    .dropdown-container.show-sub #shapeSubMenu { display: grid; grid-template-columns: repeat(2, 44px); gap: 6px; }
+    #shapeSubMenu button { width: 44px; height: 44px; }
+    #shapeSubMenu button.shape-wide { width: 100%; grid-column: 1 / -1; }
+    #shapeSubMenu svg.icon { width: 26px; height: 26px; }
     #penSubMenu svg.icon, #eraserSubMenu svg.icon { width: 27px; height: 27px; }
     #penSubMenu button, #eraserSubMenu button {
       position: relative;
@@ -422,6 +427,7 @@
     canvas.brush-cursor { cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="%23333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>') 0 24, crosshair; }
     canvas.eraser-cursor { cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="%23ddd" stroke="%23333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H7L3 16C2 15 2 13 3 12L13 2l9 9-9 9z"/><path d="M6 11l6 6"/></svg>') 2 24, auto; }
     canvas.select-cursor { cursor: default; }
+    canvas.shape-cursor { cursor: crosshair; }
     canvas.text-cursor { cursor: text; }
     canvas.zoom-in-cursor { cursor: zoom-in; }
     canvas.zoom-out-cursor { cursor: zoom-out; }
@@ -912,6 +918,13 @@
       </svg>
     </button>
 
+    <div class="dropdown-container" id="shapeDropdown" data-toolbar-setting="shape">
+      <button id="shapeMenuBtn" title="圖形庫" aria-label="圖形庫">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3 14 12H3Z"/><circle cx="16.5" cy="16.5" r="5"/></svg>
+      </button>
+      <div class="sub-menu" id="shapeSubMenu"></div>
+    </div>
+
     <div class="dropdown-container" id="colorDropdownContainer" data-toolbar-setting="color">
       <button id="colorBtn">
         <svg class="icon" viewBox="0 0 24 24">
@@ -1273,6 +1286,9 @@
     const eraserDropdown = document.getElementById('eraserDropdown');
     const eraserMenuBtn = document.getElementById('eraserMenuBtn');
     const eraserSubMenu = document.getElementById('eraserSubMenu');
+    const shapeDropdown = document.getElementById('shapeDropdown');
+    const shapeMenuBtn = document.getElementById('shapeMenuBtn');
+    const shapeSubMenu = document.getElementById('shapeSubMenu');
     const zoomDropdown = document.getElementById('zoomDropdown');
     const zoomMenuBtn = document.getElementById('zoomMenuBtn');
     const zoomSubMenu = document.getElementById('zoomSubMenu');
@@ -1545,6 +1561,9 @@
     let currentTool = 'pen';
     let penType = 'normal';
     let eraserType = 'normal';
+    let shapeKind = 'circle';
+    let shapeFilled = false;
+    let shapeStartPos = null;
     let zoomMode = 'in';
     let currentColor = '#000000';
     const penTypeColors = {
@@ -1917,6 +1936,8 @@
         canvas.className = zoomMode === 'pan' ? 'pan-grab-cursor' : (zoomMode === 'in' ? 'zoom-in-cursor' : 'zoom-out-cursor');
       } else if (currentTool === 'eraser') {
         updateEraserCursor();
+      } else if (currentTool === 'shape') {
+        canvas.className = 'shape-cursor';
       } else {
         canvas.className = 'brush-cursor';
       }
@@ -1957,6 +1978,7 @@
           noStartTaper: !!p.noStartTaper,
           noEndTaper: !!p.noEndTaper,
           locked: !!p.locked,
+          filled: !!p.filled,
           points: p.points.map(pt => ({ x: pt.x, y: pt.y, t: pt.t, p: pt.p }))
         })),
         images: targetPage.images.map(img => ({
@@ -1999,6 +2021,7 @@
         noStartTaper: !!p.noStartTaper,
         noEndTaper: !!p.noEndTaper,
         locked: !!p.locked,
+        filled: !!p.filled,
         points: p.points.map(pt => ({ x: pt.x, y: pt.y, t: pt.t, p: pt.p }))
       }));
 
@@ -2262,6 +2285,7 @@
               noStartTaper: !!pathObj.noStartTaper,
               noEndTaper: !!pathObj.noEndTaper,
               locked: !!pathObj.locked,
+              filled: !!pathObj.filled,
               points: (pathObj.points || []).map(pt => ({ x: pt.x, y: pt.y, t: pt.t, p: pt.p }))
             };
             if (copy.rotation) bakePathRotation(copy);
@@ -3138,6 +3162,15 @@
         } else if (p.type === 'soft') {
           targetCtx.strokeStyle = p.color; targetCtx.globalAlpha = pathOpacity;
           drawSoftPathOn(targetCtx, p.points, p.size, p);
+        } else if (p.type === 'shape') {
+          targetCtx.strokeStyle = p.color; targetCtx.fillStyle = p.color;
+          targetCtx.lineWidth = p.size; targetCtx.globalAlpha = pathOpacity;
+          targetCtx.beginPath();
+          targetCtx.moveTo(p.points[0].x, p.points[0].y);
+          for (let i = 1; i < p.points.length; i++) targetCtx.lineTo(p.points[i].x, p.points[i].y);
+          targetCtx.closePath();
+          if (p.filled) targetCtx.fill();
+          targetCtx.stroke();
         } else if (p.type === 'sparkle') {
           drawSparklePathOn(targetCtx, p, pathOpacity);
         } else {
@@ -3501,9 +3534,11 @@
       penMenuBtn.classList.remove('active');
       eraserMenuBtn.classList.remove('active');
       zoomMenuBtn.classList.remove('active');
+      shapeMenuBtn.classList.remove('active');
       penDropdown.classList.remove('show-sub');
       eraserDropdown.classList.remove('show-sub');
       zoomDropdown.classList.remove('show-sub');
+      shapeDropdown.classList.remove('show-sub');
       advancedPanel.classList.remove('show');
     }
 
@@ -3538,6 +3573,7 @@
       zoomDropdown.classList.toggle('show-sub');
       penDropdown.classList.remove('show-sub');
       eraserDropdown.classList.remove('show-sub');
+      shapeDropdown.classList.remove('show-sub');
       advancedPanel.classList.remove('show');
     });
 
@@ -4219,7 +4255,7 @@
         widthTabBtn.style.display = '';
         widthTabBtn.classList.add('active');
         widthTabContent.classList.add('active');
-      } else if (currentTool === 'pen') {
+      } else if (currentTool === 'pen' || currentTool === 'shape') {
         colorTabBtn.style.display = '';
         widthTabBtn.style.display = '';
         if (!colorTabBtn.classList.contains('active') && !widthTabBtn.classList.contains('active')) {
@@ -4236,6 +4272,7 @@
       penDropdown.classList.toggle('show-sub');
       eraserDropdown.classList.remove('show-sub');
       zoomDropdown.classList.remove('show-sub');
+      shapeDropdown.classList.remove('show-sub');
       advancedPanel.classList.remove('show');
     });
 
@@ -4246,6 +4283,7 @@
       eraserDropdown.classList.toggle('show-sub');
       penDropdown.classList.remove('show-sub');
       zoomDropdown.classList.remove('show-sub');
+      shapeDropdown.classList.remove('show-sub');
       advancedPanel.classList.remove('show');
     });
 
@@ -4259,6 +4297,7 @@
       penDropdown.classList.remove('show-sub');
       eraserDropdown.classList.remove('show-sub');
       zoomDropdown.classList.remove('show-sub');
+      shapeDropdown.classList.remove('show-sub');
     });
 
     panelCloseBtn.addEventListener('click', () => advancedPanel.classList.remove('show'));
@@ -4289,6 +4328,7 @@
       if (!penDropdown.contains(e.target)) penDropdown.classList.remove('show-sub');
       if (!eraserDropdown.contains(e.target)) eraserDropdown.classList.remove('show-sub');
       if (!zoomDropdown.contains(e.target)) zoomDropdown.classList.remove('show-sub');
+      if (!shapeDropdown.contains(e.target)) shapeDropdown.classList.remove('show-sub');
       if (!zoomBadgeWrapper.contains(e.target)) closeZoomPresetMenu();
       if (!advancedPanel.contains(e.target) && !colorBtn.contains(e.target)) advancedPanel.classList.remove('show');
       if (!topRightMenuWrapper.contains(e.target)) { objectMenu.classList.remove('show'); opacitySubPanel.classList.remove('show'); }
@@ -4355,7 +4395,7 @@
       penTypeColors[type] = currentColor;
       penSize = penTypeSizes[type] || 8;
       penTypeSizes[type] = penSize;
-      penMenuBtn.classList.add('active'); eraserMenuBtn.classList.remove('active');
+      penMenuBtn.classList.add('active'); eraserMenuBtn.classList.remove('active'); shapeMenuBtn.classList.remove('active');
       if (lastActivePenPointerId !== null) {
         const settings = penPointerSettings.get(lastActivePenPointerId);
         if (settings) {
@@ -4394,7 +4434,7 @@
     function setEraserType(type) {
       cancelEyedropper();
       currentTool = 'eraser'; selectToolBtn.classList.remove('active'); zoomMenuBtn.classList.remove('active'); textToolBtn.classList.remove('active');
-      eraserType = type; eraserMenuBtn.classList.add('active'); penMenuBtn.classList.remove('active');
+      eraserType = type; eraserMenuBtn.classList.add('active'); penMenuBtn.classList.remove('active'); shapeMenuBtn.classList.remove('active');
       activeTouchEraserPos = null;
       lastObjectEraserPos = null;
       document.querySelectorAll('#eraserDropdown .sub-menu button').forEach(b => b.classList.remove('active'));
@@ -4414,11 +4454,144 @@
     document.getElementById('eraseObject').addEventListener('click', (e) => { e.stopPropagation(); setEraserType('object'); eraserDropdown.classList.remove('show-sub'); });
     document.getElementById('eraseLasso').addEventListener('click', (e) => { e.stopPropagation(); setEraserType('lasso'); eraserDropdown.classList.remove('show-sub'); });
 
+    const SHAPE_DEFS = [
+      { kind: 'line', label: '直線', iconBox: [4, 20, 20, 4], outlineOnly: true },
+      { kind: 'circle', label: '圓形', iconBox: [3, 3, 21, 21] },
+      { kind: 'ellipse', label: '橢圓形', iconBox: [6, 2, 18, 22] },
+      { kind: 'triangle', label: '三角形', iconBox: [3, 3, 21, 21] },
+      { kind: 'rightTriangle', label: '直角三角形', iconBox: [3, 3, 21, 21] },
+      { kind: 'square', label: '正方形', iconBox: [4, 4, 20, 20] },
+      { kind: 'rectangle', label: '長方形', iconBox: [6, 2, 18, 22] },
+      { kind: 'pentagon', label: '五邊形', iconBox: [2, 2, 22, 22] },
+      { kind: 'hexagon', label: '六邊形', iconBox: [2, 2, 22, 22] },
+      { kind: 'octagon', label: '八邊形', iconBox: [2, 2, 22, 22] }
+    ];
+    const SHAPE_REGULAR_POLYGONS = {
+      pentagon: { sides: 5, start: -Math.PI / 2 },
+      hexagon: { sides: 6, start: -Math.PI / 2 },
+      octagon: { sides: 8, start: -Math.PI / 2 + Math.PI / 8 }
+    };
+
+    function buildShapePoints(kind, x1, y1, x2, y2) {
+      if (kind === 'line') return [{ x: x1, y: y1 }, { x: x2, y: y2 }];
+      let w = x2 - x1, h = y2 - y1;
+      if (kind === 'circle' || kind === 'square') {
+        const side = Math.max(Math.abs(w), Math.abs(h));
+        w = (w < 0 ? -1 : 1) * side;
+        h = (h < 0 ? -1 : 1) * side;
+      }
+      const left = Math.min(x1, x1 + w), right = Math.max(x1, x1 + w);
+      const top = Math.min(y1, y1 + h), bottom = Math.max(y1, y1 + h);
+      const cx = (left + right) / 2, cy = (top + bottom) / 2;
+      const rx = (right - left) / 2, ry = (bottom - top) / 2;
+      let vertices;
+      if (kind === 'circle' || kind === 'ellipse') {
+        vertices = [];
+        for (let i = 0; i < 72; i++) {
+          const angle = Math.PI * 2 * i / 72;
+          vertices.push([cx + rx * Math.cos(angle), cy + ry * Math.sin(angle)]);
+        }
+      } else if (kind === 'triangle') {
+        vertices = [[cx, top], [right, bottom], [left, bottom]];
+      } else if (kind === 'rightTriangle') {
+        vertices = [[left, top], [right, bottom], [left, bottom]];
+      } else if (SHAPE_REGULAR_POLYGONS[kind]) {
+        const { sides, start } = SHAPE_REGULAR_POLYGONS[kind];
+        vertices = [];
+        for (let i = 0; i < sides; i++) {
+          const angle = start + Math.PI * 2 * i / sides;
+          vertices.push([cx + rx * Math.cos(angle), cy + ry * Math.sin(angle)]);
+        }
+      } else {
+        vertices = [[left, top], [right, top], [right, bottom], [left, bottom]];
+      }
+      vertices.push(vertices[0]);
+      return vertices.map(v => ({ x: v[0], y: v[1] }));
+    }
+
+    function buildShapeIcon(def, filled) {
+      const [x1, y1, x2, y2] = def.iconBox;
+      const points = buildShapePoints(def.kind, x1, y1, x2, y2)
+        .map(pt => `${pt.x.toFixed(2)},${pt.y.toFixed(2)}`).join(' ');
+      return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="${points}" fill="${filled ? 'currentColor' : 'none'}"/></svg>`;
+    }
+
+    function updateShapeMenuActive() {
+      shapeSubMenu.querySelectorAll('button').forEach(btn => {
+        btn.classList.toggle('active', currentTool === 'shape' &&
+          btn.dataset.shape === shapeKind && (btn.dataset.filled === '1') === shapeFilled);
+      });
+    }
+
+    function setShapeTool(kind, filled) {
+      cancelEyedropper();
+      const wasEraser = (currentTool === 'eraser');
+      shapeKind = kind;
+      shapeFilled = filled;
+      currentTool = 'shape';
+      selectToolBtn.classList.remove('active'); zoomMenuBtn.classList.remove('active');
+      textToolBtn.classList.remove('active'); penMenuBtn.classList.remove('active');
+      eraserMenuBtn.classList.remove('active'); shapeMenuBtn.classList.add('active');
+      activeTouchEraserPos = null;
+      sizeRange.value = penSize; updateSizeUI(penSize);
+      if (wasEraser) {
+        colorTabBtn.style.display = '';
+        colorTabBtn.classList.add('active');
+        colorTabContent.classList.add('active');
+        widthTabBtn.classList.remove('active');
+        widthTabContent.classList.remove('active');
+      } else {
+        syncAdvancedPanelForTool();
+      }
+      selectedPaths = []; selectedImages = []; selectedTexts = []; groupBounds = null; origGroupBounds = null;
+      updateShapeMenuActive();
+      updateTextFloatingBarVisibility();
+      restoreDefaultCursorForCurrentTool();
+      redraw();
+    }
+
+    SHAPE_DEFS.forEach(def => {
+      (def.outlineOnly ? [false] : [false, true]).forEach(filled => {
+        const btn = document.createElement('button');
+        if (def.outlineOnly) btn.classList.add('shape-wide');
+        btn.type = 'button';
+        btn.dataset.shape = def.kind;
+        btn.dataset.filled = filled ? '1' : '0';
+        const label = def.outlineOnly ? def.label : def.label + (filled ? '（實心）' : '（空心）');
+        btn.title = label;
+        btn.setAttribute('aria-label', label);
+        btn.innerHTML = buildShapeIcon(def, filled);
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          setShapeTool(def.kind, filled);
+          shapeDropdown.classList.remove('show-sub');
+        });
+        shapeSubMenu.appendChild(btn);
+      });
+    });
+
+    shapeMenuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (currentTool !== 'shape') setShapeTool(shapeKind, shapeFilled);
+      const opening = !shapeDropdown.classList.contains('show-sub');
+      penDropdown.classList.remove('show-sub');
+      eraserDropdown.classList.remove('show-sub');
+      zoomDropdown.classList.remove('show-sub');
+      advancedPanel.classList.remove('show');
+      shapeDropdown.classList.toggle('show-sub', opening);
+      if (opening) {
+        const rect = shapeMenuBtn.getBoundingClientRect();
+        const menuHeight = shapeSubMenu.offsetHeight;
+        shapeSubMenu.style.top = Math.max(12, Math.min(rect.top, window.innerHeight - menuHeight - 12)) + 'px';
+      }
+    });
+
     function setTextTool() {
       cancelEyedropper();
       if (isEditingText) commitInlineTextEditor(false);
       currentTool = 'text';
       penMenuBtn.classList.remove('active');
+      shapeMenuBtn.classList.remove('active');
       eraserMenuBtn.classList.remove('active');
       zoomMenuBtn.classList.remove('active');
       selectToolBtn.classList.remove('active');
@@ -5110,6 +5283,9 @@
             return { type: 'path', obj: p };
           }
         } else {
+          if (p.type === 'shape' && p.filled && isPointInPolygon(pos, p.points)) {
+            return { type: 'path', obj: p };
+          }
           for (let j = 0; j < p.points.length - 1; j++) {
             const a = p.points[j];
             const b = p.points[j + 1];
@@ -5277,6 +5453,10 @@
           const stampedPos = { x: pos.x, y: pos.y, t: performance.now(), p: pos.p };
           currentPath = { type: penType, color: currentColor, size: parseInt(sizeRange.value) / viewScale, drawScale: viewScale, points: [stampedPos], opacity: 1.0, rotation: 0, noStartTaper: false, noEndTaper: false };
           paths.push(currentPath); pages[currentPageIndex].paths = paths; scheduleRedraw();
+        } else if (currentTool === 'shape') {
+          shapeStartPos = { x: pos.x, y: pos.y };
+          currentPath = { type: 'shape', color: currentColor, size: parseInt(sizeRange.value) / viewScale, drawScale: viewScale, points: [], filled: shapeFilled, opacity: 1.0, rotation: 0, noStartTaper: false, noEndTaper: false };
+          paths.push(currentPath); pages[currentPageIndex].paths = paths;
         } else if (currentTool === 'eraser' && eraserType === 'lasso') { lassoPoints = [pos]; scheduleRedraw(); }
         else if (currentTool === 'eraser' && eraserType === 'object') { lastObjectEraserPos = pos; eraseObjectAt(pos, pos); }
         else if (currentTool === 'eraser' && eraserType === 'normal') {
@@ -5536,6 +5716,9 @@
             pages[currentPageIndex].paths = paths;
             scheduleRedraw();
           }
+        } else if (currentTool === 'shape' && currentPath && shapeStartPos) {
+          currentPath.points = buildShapePoints(shapeKind, shapeStartPos.x, shapeStartPos.y, pos.x, pos.y);
+          scheduleRedraw();
         } else if (currentTool === 'eraser' && eraserType === 'normal') {
           const coalesced = (typeof e.getCoalescedEvents === 'function') ? e.getCoalescedEvents() : null;
           if (coalesced && coalesced.length > 0) {
@@ -5646,6 +5829,18 @@
           });
           pages[currentPageIndex].paths = paths; pages[currentPageIndex].texts = texts; lassoPoints = []; redraw();
         } else if (currentTool === 'eraser' && eraserType === 'lasso') { lassoPoints = []; redraw(); }
+        if (currentTool === 'shape' && currentPath) {
+          const shapePath = currentPath;
+          const xs = shapePath.points.map(pt => pt.x), ys = shapePath.points.map(pt => pt.y);
+          const extent = shapePath.points.length === 0 ? 0
+            : Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+          if (extent < 3 / viewScale) {
+            paths = paths.filter(p => p !== shapePath);
+            pages[currentPageIndex].paths = paths;
+          }
+          shapeStartPos = null;
+          redraw();
+        }
         if (pendingHistorySnapshot && !isSamePageState(pendingHistorySnapshot, capturePageState())) {
           pushHistorySnapshot(pendingHistorySnapshot);
         }
@@ -6096,6 +6291,15 @@
           }
         }
 
+        if (p.type === 'shape' && p.filled) {
+          const erasesFilled = isPointInPolygon(pos1, p.points) || isPointInPolygon(pos2, p.points) ||
+            p.points.some((pt, i) => i < p.points.length - 1 &&
+              intersectSegmentCapsule(pt.x, pt.y, p.points[i + 1].x, p.points[i + 1].y, pos1.x, pos1.y, pos2.x, pos2.y, effectiveRadius));
+          if (erasesFilled) changed = true;
+          else newPaths.push(p);
+          continue;
+        }
+
         if (p.points.length === 1) {
           const pt = p.points[0];
           const hit = intersectSegmentCapsule(pt.x, pt.y, pt.x, pt.y, pos1.x, pos1.y, pos2.x, pos2.y, effectiveRadius);
@@ -6114,7 +6318,7 @@
         const flushSegment = (endCut) => {
           if (currentSegment.length > 0) {
             newPaths.push({
-              type: p.type,
+              type: p.type === 'shape' ? 'normal' : p.type,
               color: p.color,
               size: p.size,
               drawScale: p.drawScale || 1,
@@ -6230,6 +6434,9 @@
         if (p.rotation) bakePathRotation(p);
         const strokeHalfW = (p.type === 'highlighter' ? p.size * 2.5 : p.size) * 0.5;
         const collisionRadius = eraserRadius + strokeHalfW;
+
+        if (p.type === 'shape' && p.filled &&
+          (isPointInPolygon(pos1, p.points) || isPointInPolygon(pos2, p.points))) return false;
 
         if (p.points.length === 1) {
           const pt = p.points[0];
