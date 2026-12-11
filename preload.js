@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld('whiteboardApp', {
   convertOfficeToPdf: (name, data) => ipcRenderer.invoke('file:convert-office-to-pdf', name, data),
   getToolbarSettings: () => ipcRenderer.invoke('app:get-toolbar-settings'),
   saveToolbarSettings: settings => ipcRenderer.invoke('app:save-toolbar-settings', settings),
+  getZhuyinDictionary: () => ipcRenderer.invoke('app:get-zhuyin-dictionary'),
   getBoardAppearance: () => ipcRenderer.invoke('app:get-board-appearance'),
   saveBoardAppearance: appearance => ipcRenderer.invoke('app:save-board-appearance', appearance),
   onBoardAppearanceUpdated: callback => {

@@ -3,7 +3,10 @@ const path = require('path');
 const os = require('os');
 const { spawn } = require('child_process');
 const fs = require('fs/promises');
+const { promisify } = require('util');
+const { gunzip } = require('zlib');
 const packageMetadata = require('./package.json');
+const gunzipAsync = promisify(gunzip);
 
 let mainWindow = null;
 let settingsWindow = null;
@@ -501,6 +504,15 @@ ipcMain.handle('app:save-toolbar-settings', async (_event, settings) => {
     mainWindow.webContents.send('app:toolbar-settings-updated', normalizedSettings);
   }
   return normalizedSettings;
+});
+
+let zhuyinDictionaryContent;
+ipcMain.handle('app:get-zhuyin-dictionary', async () => {
+  if (!zhuyinDictionaryContent) {
+    const compressed = await fs.readFile(path.join(__dirname, 'zhuyin-dictionary.json.gz'));
+    zhuyinDictionaryContent = (await gunzipAsync(compressed)).toString('utf8');
+  }
+  return zhuyinDictionaryContent;
 });
 
 function normalizeBoardAppearance(appearance) {

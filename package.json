@@ -41,6 +41,8 @@
       "preload.js",
       "settings.html",
       "app-icon.png",
+      "zhuyin-dictionary.json.gz",
+      "McBopomofo-LICENSE.txt",
       "package.json",
       "node_modules/katex/**"
     ]
