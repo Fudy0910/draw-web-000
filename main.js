@@ -20,6 +20,7 @@ let miniModeActive = false;
 let pendingOpenFiles = [];
 let rendererReady = false;
 let miniBoundsSaveTimer = null;
+let isFirstMinimize = true;
 let nextPageRequestId = 0;
 const pendingPageRequests = new Map();
 const launchedHidden = process.argv.includes('--hidden');
@@ -1015,7 +1016,7 @@ ipcMain.handle('app:minimize-to-corner', async event => {
   if (!win || win.isDestroyed()) return;
 
   const { workArea } = screen.getDisplayMatching(win.getBounds());
-  const requestedBounds = lastMiniBounds || {
+  const requestedBounds = !isFirstMinimize && lastMiniBounds ? lastMiniBounds : {
     x: workArea.x + workArea.width - MINI_WIDTH - MINI_MARGIN,
     y: workArea.y + workArea.height - MINI_HEIGHT - MINI_MARGIN,
     width: MINI_WIDTH,
@@ -1046,6 +1047,7 @@ ipcMain.handle('app:minimize-to-corner', async event => {
     win.setAlwaysOnTop(true, 'screen-saver');
     win.setBounds(bounds);
     lastMiniBounds = bounds;
+    isFirstMinimize = false;
     miniModeActive = true;
     fs.writeFile(
       path.join(app.getPath('userData'), 'mini-bounds.json'),
