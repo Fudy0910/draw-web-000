@@ -1314,6 +1314,9 @@
     const mainToolbar = document.getElementById('mainToolbar');
     const ctx = canvas.getContext('2d');
     let renderQualityScale = 1;
+    let canvasRenderScale = 1;
+    const liveDrawingSnapshot = document.createElement('canvas');
+    let hasLiveDrawingSnapshot = false;
     const MAX_SUPERSAMPLED_PIXELS = 2560 * 1440;
 
     // 只使用整數倍超取樣：非整數倍會讓畫布與截圖點陣圖被二次重取樣而變糊
@@ -2475,6 +2478,8 @@
       const height = canvas.parentElement.clientHeight;
       renderQualityScale = chooseRenderQualityScale(width, height, dpr);
       const renderScale = dpr * renderQualityScale;
+      canvasRenderScale = renderScale;
+      hasLiveDrawingSnapshot = false;
 
       canvas.width = Math.round(width * renderScale);
       canvas.height = Math.round(height * renderScale);
@@ -3388,6 +3393,14 @@
     }
 
     function redraw() {
+      if (hasLiveDrawingSnapshot && (currentPath || penPointerStreams.size > 0)) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(liveDrawingSnapshot, 0, 0);
+        ctx.setTransform(canvasRenderScale, 0, 0, canvasRenderScale, 0, 0);
+        if (currentPath) drawLiveStroke(currentPath);
+        penPointerStreams.forEach(drawLiveStroke);
+        return;
+      }
       const width = canvas.parentElement.clientWidth;
       const height = canvas.parentElement.clientHeight;
       ctx.clearRect(0, 0, width, height);
@@ -3655,7 +3668,7 @@
 
       function strokeLinearVar(p0, p1, w0, w1) {
         const segLen = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-        const steps = Math.max(1, Math.ceil(segLen / 1.8));
+        const steps = Math.max(1, Math.ceil(segLen * viewScale / 1.8));
         let prevX = p0.x, prevY = p0.y;
         for (let s = 1; s <= steps; s++) {
           const t = s / steps;
@@ -3673,7 +3686,7 @@
 
       function strokeQuadVar(p0, cp, p2, w0, w2) {
         const approxLen = Math.hypot(cp.x - p0.x, cp.y - p0.y) + Math.hypot(p2.x - cp.x, p2.y - cp.y);
-        const steps = Math.max(1, Math.ceil(approxLen / 1.8));
+        const steps = Math.max(1, Math.ceil(approxLen * viewScale / 1.8));
         let prevX = p0.x, prevY = p0.y;
         for (let s = 1; s <= steps; s++) {
           const t = s / steps;
@@ -5203,6 +5216,12 @@
     }
 
     function loadZhuyinDictionary() {
+      if (!window.whiteboardApp || typeof window.whiteboardApp.getZhuyinDictionary !== 'function') {
+        zhuyinDictionaryLoadFailed = true;
+        renderZhuyinBar();
+        return Promise.resolve();
+      }
+
       return window.whiteboardApp.getZhuyinDictionary().then(serialized => {
         const data = JSON.parse(serialized);
         if (!data || data.schema !== 1 || !Array.isArray(data.entries)) {
@@ -5859,6 +5878,57 @@
       return { x: wp.x, y: wp.y, p: sp.p };
     }
 
+    function appendPointerSamples(path, event) {
+      const coalesced = typeof event.getCoalescedEvents === 'function' ? event.getCoalescedEvents() : null;
+      const samples = coalesced && coalesced.length ? coalesced : [event];
+      let added = false;
+      samples.forEach(sample => {
+        const screenPos = getScreenPos(sample);
+        const pos = screenToWorld(screenPos.x, screenPos.y);
+        const lastPt = path.points[path.points.length - 1];
+        if (!lastPt || Math.hypot(pos.x - lastPt.x, pos.y - lastPt.y) >= (1.2 / viewScale)) {
+          path.points.push({ x: pos.x, y: pos.y, t: performance.now(), p: screenPos.p });
+          added = true;
+        }
+      });
+      return added;
+    }
+
+    function captureLiveDrawingSnapshot(strokeType = penType) {
+      if (strokeType === 'sparkle' || paths.some(path => path.type === 'sparkle')) {
+        hasLiveDrawingSnapshot = false;
+        return;
+      }
+      if (redrawPending) redraw();
+      liveDrawingSnapshot.width = canvas.width;
+      liveDrawingSnapshot.height = canvas.height;
+      liveDrawingSnapshot.getContext('2d').drawImage(canvas, 0, 0);
+      hasLiveDrawingSnapshot = true;
+    }
+
+    function drawLiveStroke(path) {
+      ctx.save();
+      ctx.translate(viewOffsetX, viewOffsetY);
+      ctx.scale(viewScale, viewScale);
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = path.color;
+      ctx.globalAlpha = path.opacity !== undefined ? path.opacity : 1;
+      if (path.type === 'soft') {
+        drawSoftPathOn(ctx, path.points, path.size, path);
+      } else if (path.type === 'highlighter') {
+        ctx.lineWidth = path.size * 2.5;
+        ctx.globalAlpha *= 0.22;
+        drawSimplePathOn(ctx, path.points);
+      } else {
+        ctx.lineWidth = path.size;
+        drawSimplePathOn(ctx, path.points);
+      }
+      ctx.restore();
+      ctx.restore();
+    }
+
     function applyZoomAtScreenPoint(sx, sy, mode, customScale = null) {
       const wp = screenToWorld(sx, sy);
       let nextScale = customScale !== null
@@ -6118,6 +6188,7 @@
         isDrawing = true;
         pendingHistorySnapshot = capturePageState();
         if (currentTool === 'pen') {
+          captureLiveDrawingSnapshot();
           const stampedPos = { x: pos.x, y: pos.y, t: performance.now(), p: pos.p };
           currentPath = { type: penType, color: currentColor, size: parseInt(sizeRange.value) / viewScale, drawScale: viewScale, points: [stampedPos], opacity: 1.0, rotation: 0, noStartTaper: false, noEndTaper: false };
           paths.push(currentPath); pages[currentPageIndex].paths = paths; scheduleRedraw();
@@ -6378,9 +6449,7 @@
         }
       } else if (isDrawing) {
         if (currentTool === 'pen' && currentPath) {
-          const lastPt = currentPath.points[currentPath.points.length - 1];
-          if (!lastPt || Math.hypot(pos.x - lastPt.x, pos.y - lastPt.y) >= (1.2 / viewScale)) {
-            currentPath.points.push({ x: pos.x, y: pos.y, t: performance.now(), p: pos.p });
+          if (appendPointerSamples(currentPath, e)) {
             pages[currentPageIndex].paths = paths;
             scheduleRedraw();
           }
@@ -6519,6 +6588,10 @@
         }
         pendingHistorySnapshot = null;
         currentPath = null;
+        if (hasLiveDrawingSnapshot) {
+          hasLiveDrawingSnapshot = false;
+          redraw();
+        }
       }
     }
 
@@ -6544,6 +6617,7 @@
         try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
         const pos = screenToWorld(sp.x, sp.y);
         const settings = penPointerSettings.get(e.pointerId);
+        if (penPointerStreams.size === 0) captureLiveDrawingSnapshot(settings ? settings.penType : penType);
         const stampedPos = { x: pos.x, y: pos.y, t: performance.now(), p: sp.p };
         const path = {
           type: settings ? settings.penType : penType,
@@ -6555,7 +6629,9 @@
           noStartTaper: false,
           noEndTaper: false
         };
-        if (penPointerStreams.size === 0) pendingHistorySnapshot = capturePageState();
+        if (penPointerStreams.size === 0) {
+          pendingHistorySnapshot = capturePageState();
+        }
         penPointerStreams.set(e.pointerId, path);
         paths.push(path);
         pages[currentPageIndex].paths = paths;
@@ -6633,23 +6709,8 @@
       }
 
       if (e.pointerType === 'pen' && penPointerStreams.has(e.pointerId)) {
-        const pos = screenToWorld(sp.x, sp.y);
         const path = penPointerStreams.get(e.pointerId);
-        const lastPt = path.points[path.points.length - 1];
-        if (!lastPt || Math.hypot(pos.x - lastPt.x, pos.y - lastPt.y) >= (1.2 / viewScale)) {
-          const coalesced = (typeof e.getCoalescedEvents === 'function') ? e.getCoalescedEvents() : null;
-          if (coalesced && coalesced.length > 0) {
-            coalesced.forEach(event => {
-              const eventSp = getScreenPos(event);
-              const eventPos = screenToWorld(eventSp.x, eventSp.y);
-              const previous = path.points[path.points.length - 1];
-              if (!previous || Math.hypot(eventPos.x - previous.x, eventPos.y - previous.y) >= (1.2 / viewScale)) {
-                path.points.push({ x: eventPos.x, y: eventPos.y, t: performance.now(), p: eventSp.p });
-              }
-            });
-          } else {
-            path.points.push({ x: pos.x, y: pos.y, t: performance.now(), p: sp.p });
-          }
+        if (appendPointerSamples(path, e)) {
           pages[currentPageIndex].paths = paths;
           scheduleRedraw();
         }
@@ -6697,6 +6758,10 @@
             pushHistorySnapshot(pendingHistorySnapshot);
           }
           pendingHistorySnapshot = null;
+          if (hasLiveDrawingSnapshot) {
+            hasLiveDrawingSnapshot = false;
+            redraw();
+          }
         }
         return;
       }
