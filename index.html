@@ -311,6 +311,354 @@
     }
 
     .toolbar svg.icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    #pickerWidget {
+      position: fixed;
+      left: calc(50% - 260px);
+      top: 50%;
+      z-index: 410;
+      display: flex;
+      width: 520px;
+      max-width: calc(100vw - 94px - env(safe-area-inset-right));
+      align-items: stretch;
+      gap: 0;
+      color: #fff;
+      transform: translateY(-50%);
+      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.32));
+    }
+    #pickerWidget[hidden] { display: none; }
+    #pickerShortcutBtn {
+      position: fixed;
+      left: calc(50% - 20px);
+      top: calc(50% - 20px);
+      z-index: 410;
+      display: flex;
+      width: 40px;
+      height: 40px;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      border: 0;
+      border-radius: 14px;
+      background: transparent;
+      cursor: grab;
+      touch-action: none;
+      filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.28));
+    }
+    #pickerShortcutBtn[hidden] { display: none; }
+    #pickerShortcutBtn:active { cursor: grabbing; }
+    #pickerShortcutBtn:hover { filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.36)); }
+    #pickerShortcutBtn:focus-visible { outline: 3px solid #007bff; outline-offset: 3px; }
+    #pickerShortcutBtn img {
+      width: 40px;
+      height: 40px;
+      object-fit: contain;
+      pointer-events: none;
+    }
+    #pickerWidget[data-picker-count="2"] {
+      left: calc(50% - 310px);
+      width: 620px;
+    }
+    #pickerWidget[data-picker-count="3"],
+    #pickerWidget[data-picker-count="5"],
+    #pickerWidget[data-picker-count="6"] {
+      left: calc(50% - 380px);
+      width: 760px;
+    }
+    #pickerWidget[data-picker-count="4"] {
+      left: calc(50% - 330px);
+      width: 660px;
+    }
+    .picker-stage {
+      display: flex;
+      width: 52%;
+      min-width: 220px;
+      min-height: 280px;
+      align-items: center;
+      justify-content: center;
+      border: 3px solid #ffad00;
+      border-radius: 18px;
+      background: linear-gradient(145deg, #e1e1e1, #bfc3c6);
+      color: #111;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+      overflow: hidden;
+      align-self: flex-start;
+      height: 280px;
+    }
+    .picker-result {
+      max-width: 100%;
+      padding: 20px;
+      font-size: clamp(72px, 10vw, 132px);
+      font-weight: 800;
+      line-height: 1;
+      text-align: center;
+      text-shadow: 0 2px 0 rgba(255, 255, 255, 0.5);
+      word-break: break-word;
+    }
+    .picker-result.pick-multi {
+      display: grid;
+      width: 100%;
+      height: 100%;
+      padding: 10px;
+      grid-template-columns: repeat(var(--picker-columns, 2), minmax(0, 1fr));
+      gap: 8px;
+      font-size: clamp(22px, 3vw, 36px);
+      line-height: 1.1;
+    }
+    .picker-result-card {
+      display: flex;
+      min-width: 0;
+      min-height: 0;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px;
+      border: 2px solid #ffad00;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.48);
+      overflow: hidden;
+    }
+    .picker-result-card img {
+      width: clamp(48px, 7vw, 88px);
+      aspect-ratio: 1;
+      object-fit: cover;
+      border: 2px solid #fff;
+      border-radius: 50%;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+    }
+    .picker-result-card span {
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+    #pickerWidget[data-picker-count="2"] .picker-stage,
+    #pickerWidget[data-picker-count="3"] .picker-stage,
+    #pickerWidget[data-picker-count="4"] .picker-stage,
+    #pickerWidget[data-picker-count="5"] .picker-stage,
+    #pickerWidget[data-picker-count="6"] .picker-stage {
+      width: calc(100% - 245px);
+      min-width: 0;
+      height: 360px;
+    }
+    #pickerWidget[data-picker-count="2"] .picker-panel,
+    #pickerWidget[data-picker-count="3"] .picker-panel,
+    #pickerWidget[data-picker-count="4"] .picker-panel,
+    #pickerWidget[data-picker-count="5"] .picker-panel,
+    #pickerWidget[data-picker-count="6"] .picker-panel {
+      width: 245px;
+      min-width: 245px;
+    }
+    .picker-result-person {
+      display: flex;
+      width: 100%;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .picker-result-person img {
+      width: min(200px, 75%);
+      aspect-ratio: 1;
+      object-fit: cover;
+      border: 3px solid #fff;
+      border-radius: 50%;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+    }
+    .picker-result-person span {
+      max-width: 100%;
+      font-size: clamp(54px, 8vw, 108px);
+      line-height: 1.1;
+      overflow-wrap: anywhere;
+    }
+    .picker-result.pick-running {
+      animation: pickerPulse 120ms ease-in-out infinite alternate;
+    }
+    @keyframes pickerPulse {
+      from { transform: scale(0.96); opacity: 0.72; }
+      to { transform: scale(1.02); opacity: 1; }
+    }
+    .picker-panel {
+      width: 48%;
+      min-width: 245px;
+      padding: 13px 15px 15px;
+      border: 1px solid #50575f;
+      border-radius: 0 12px 12px 0;
+      background: #50565b;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .picker-header {
+      display: flex;
+      height: 70px;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+      margin: -13px -15px 11px;
+      padding: 8px 12px 8px 16px;
+      cursor: move;
+      touch-action: none;
+    }
+    .picker-play {
+      width: 58px;
+      height: 58px;
+      border: 3px solid #7ce6df;
+      border-radius: 50%;
+      background: radial-gradient(circle at 45% 38%, #696f73 0 27%, #222 29% 58%, #0d0d0d 60%);
+      color: #fff;
+      box-shadow: 0 0 0 2px #1e7875, 0 0 11px rgba(86, 235, 225, 0.75);
+      cursor: pointer;
+    }
+    .picker-play:hover { filter: brightness(1.15); }
+    .picker-play:disabled { cursor: wait; opacity: 0.65; }
+    .picker-play svg { width: 28px; height: 28px; fill: currentColor; stroke: none; }
+    .picker-header-actions { display: flex; align-items: center; gap: 7px; }
+    .picker-icon-btn {
+      display: flex;
+      width: 34px;
+      height: 34px;
+      align-items: center;
+      justify-content: center;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: #fff;
+      cursor: pointer;
+      font-size: 24px;
+      line-height: 1;
+    }
+    .picker-icon-btn:hover { background: rgba(255, 255, 255, 0.13); }
+    .picker-icon-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .picker-options { display: flex; flex-direction: column; gap: 8px; }
+    .picker-check {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    .picker-check input { width: 17px; height: 17px; accent-color: #168cff; cursor: pointer; }
+    .picker-row {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      align-items: center;
+      gap: 8px;
+      min-height: 34px;
+      font-size: 14px;
+    }
+    .picker-row label { white-space: nowrap; }
+    .picker-row select,
+    .picker-row input[type="number"] {
+      min-width: 0;
+      height: 32px;
+      border: 1px solid #8a9299;
+      border-radius: 5px;
+      background: #eff1f2;
+      color: #202428;
+      font: inherit;
+    }
+    .picker-row select { width: 100%; padding: 0 26px 0 7px; }
+    .picker-range {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 6px;
+    }
+    .picker-range input { width: 100%; padding: 0 5px; text-align: center; }
+    .picker-range span { color: #dce1e5; }
+    .picker-separator { height: 1px; background: rgba(255, 255, 255, 0.28); margin: 1px 0; }
+    .picker-status {
+      min-height: 18px;
+      margin-top: 7px;
+      color: #e5e8ea;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    #pickerNumberPad {
+      position: fixed;
+      z-index: 430;
+      width: 250px;
+      padding: 8px;
+      border: 1px solid #5d646b;
+      border-radius: 10px;
+      background: #4e5459;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.44);
+    }
+    #pickerNumberPad[hidden] { display: none; }
+    .picker-number-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 3px 2px 8px;
+      color: #fff;
+      font-size: 13px;
+    }
+    .picker-number-head input {
+      width: 100%;
+      height: 38px;
+      border: 1px solid #868d93;
+      border-radius: 5px;
+      background: #e9ebec;
+      color: #202428;
+      font-size: 22px;
+      text-align: right;
+    }
+    .picker-number-head button {
+      width: 34px;
+      height: 34px;
+      border: 0;
+      border-radius: 5px;
+      background: #686f75;
+      color: #fff;
+      cursor: pointer;
+      font-size: 20px;
+    }
+    .picker-number-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+    .picker-number-grid button {
+      height: 48px;
+      border: 1px solid #858b91;
+      border-radius: 5px;
+      background: #62696f;
+      color: #fff;
+      cursor: pointer;
+      font-size: 20px;
+    }
+    .picker-number-grid button:hover { background: #168cff; }
+    .picker-number-grid .picker-number-ok { grid-row: span 2; background: #3d78ac; }
+    .picker-number-grid .picker-number-zero { grid-column: span 2; }
+    @media (max-width: 720px) {
+      #pickerWidget {
+        left: 68px;
+        width: min(520px, calc(100vw - 78px));
+      }
+      #pickerWidget[data-picker-count="2"],
+      #pickerWidget[data-picker-count="3"],
+      #pickerWidget[data-picker-count="4"],
+      #pickerWidget[data-picker-count="5"],
+      #pickerWidget[data-picker-count="6"] {
+        left: 68px;
+        width: min(620px, calc(100vw - 78px));
+      }
+      .picker-stage { min-width: 180px; }
+      .picker-panel { min-width: 220px; }
+    }
+    @media (max-width: 520px) {
+      #pickerWidget {
+        left: 64px;
+        width: calc(100vw - 72px);
+        max-width: none;
+        flex-direction: column;
+      }
+      .picker-stage {
+        width: 100%;
+        min-height: 170px;
+        height: 170px;
+        border-radius: 18px 18px 0 0;
+      }
+      .picker-panel {
+        width: 100%;
+        min-width: 0;
+        border-radius: 0 0 12px 12px;
+      }
+    }
     
     .dropdown-container { position: relative; width: 100%; display: flex; justify-content: center; flex-shrink: 0; }
     
@@ -1128,6 +1476,14 @@
       <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M12 10v4l2.5 2.5M9.5 2h5M12 2v4"/></svg>
     </button>
 
+    <button id="pickerBtn" data-toolbar-setting="picker" class="info" title="挑人" aria-label="挑人" aria-pressed="false">
+      <svg class="icon" viewBox="0 0 24 24">
+        <circle cx="12" cy="7" r="3.5"/>
+        <path d="M5.5 20v-1.5a6.5 6.5 0 0 1 13 0V20"/>
+        <path d="M3 8.5a2.5 2.5 0 1 1 2.5-2.5M21 8.5a2.5 2.5 0 1 0-2.5-2.5"/>
+      </svg>
+    </button>
+
     <div id="pageNavigation" class="page-navigation" data-toolbar-setting="pageNavigation">
       <button id="prevPageBtn" title="上一頁" aria-label="上一頁">◀</button>
       <span class="page-indicator" id="pageIndicator" role="button" tabindex="0" title="點擊管理頁面" aria-label="開啟頁面管理">1/1</span>
@@ -1161,6 +1517,87 @@
         <path d="M8 8l8 8M10 16h6v-6"></path>
       </svg>
     </button>
+  </div>
+
+  <section id="pickerWidget" hidden aria-label="挑人工具">
+    <div class="picker-stage">
+      <div id="pickerResult" class="picker-result" aria-live="polite">?</div>
+    </div>
+    <div class="picker-panel">
+      <header class="picker-header">
+        <button id="pickerPlayBtn" class="picker-play" type="button" title="開始挑人" aria-label="開始挑人">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>
+        </button>
+        <div class="picker-header-actions">
+          <button id="pickerMinimizeBtn" class="picker-icon-btn" type="button" title="最小化挑人" aria-label="最小化挑人">−</button>
+          <button id="pickerCloseBtn" class="picker-icon-btn" type="button" title="關閉挑人" aria-label="關閉挑人">×</button>
+        </div>
+      </header>
+      <div class="picker-options">
+        <label class="picker-check"><input id="pickerRepeat" type="checkbox">重複挑人</label>
+        <label class="picker-check"><input id="pickerQuick" type="checkbox" checked>快速挑人</label>
+        <div class="picker-row">
+          <label for="pickerCount">一次挑</label>
+          <select id="pickerCount">
+            <option value="1">1 人</option>
+            <option value="2">2 人</option>
+            <option value="3">3 人</option>
+            <option value="4">4 人</option>
+            <option value="5">5 人</option>
+            <option value="6">6 人</option>
+          </select>
+        </div>
+        <div class="picker-separator"></div>
+        <div class="picker-row">
+          <span>自訂範圍</span>
+          <div class="picker-range">
+            <input id="pickerRangeStart" type="number" min="1" max="999" value="1" inputmode="numeric" aria-label="範圍起始">
+            <span>−</span>
+            <input id="pickerRangeEnd" type="number" min="1" max="999" value="40" inputmode="numeric" aria-label="範圍結束">
+          </div>
+        </div>
+        <div class="picker-row">
+          <label for="pickerList">IRS 名單</label>
+          <select id="pickerList">
+            <option value="irs">IRS 名單</option>
+            <option value="attendance">出席名單</option>
+            <option value="range">自訂範圍</option>
+          </select>
+        </div>
+        <div class="picker-separator"></div>
+        <label class="picker-check"><input id="pickerPresetSound" type="checkbox" checked>預設音效</label>
+        <label class="picker-check"><input id="pickerCustomSound" type="checkbox">自訂音效</label>
+        <input id="pickerCustomSoundFile" type="file" accept="audio/*" hidden>
+        <p id="pickerStatus" class="picker-status" aria-live="polite">使用自訂範圍 1–40。</p>
+      </div>
+    </div>
+  </section>
+
+  <button id="pickerShortcutBtn" type="button" title="開啟挑人" aria-label="開啟挑人" hidden>
+    <img src="./assets/picker-button.png" alt="">
+  </button>
+
+  <div id="pickerNumberPad" hidden aria-label="數字鍵盤">
+    <div class="picker-number-head">
+      <input id="pickerNumberInput" type="text" inputmode="numeric" aria-label="數字">
+      <button id="pickerNumberClose" type="button" aria-label="關閉數字鍵盤">×</button>
+    </div>
+    <div class="picker-number-grid">
+      <button type="button" data-key="7">7</button>
+      <button type="button" data-key="8">8</button>
+      <button type="button" data-key="9">9</button>
+      <button type="button" data-key="back">⌫</button>
+      <button type="button" data-key="4">4</button>
+      <button type="button" data-key="5">5</button>
+      <button type="button" data-key="6">6</button>
+      <button type="button" data-key="c">C</button>
+      <button type="button" data-key="1">1</button>
+      <button type="button" data-key="2">2</button>
+      <button type="button" data-key="3">3</button>
+      <button class="picker-number-ok" type="button" data-key="ok">OK</button>
+      <button class="picker-number-zero" type="button" data-key="0">0</button>
+      <button type="button" data-key=".">.</button>
+    </div>
   </div>
 
   <div id="pageManagerDialog" class="app-dialog" role="dialog" aria-modal="true" aria-labelledby="pageManagerTitle">
@@ -1377,6 +1814,26 @@
     const windowPickerStatus = document.getElementById('windowPickerStatus');
     const clearBtn = document.getElementById('clearBtn');
     const saveBtn = document.getElementById('saveBtn');
+    const pickerBtn = document.getElementById('pickerBtn');
+    const pickerWidget = document.getElementById('pickerWidget');
+    const pickerShortcutBtn = document.getElementById('pickerShortcutBtn');
+    const pickerResult = document.getElementById('pickerResult');
+    const pickerPlayBtn = document.getElementById('pickerPlayBtn');
+    const pickerMinimizeBtn = document.getElementById('pickerMinimizeBtn');
+    const pickerCloseBtn = document.getElementById('pickerCloseBtn');
+    const pickerRepeat = document.getElementById('pickerRepeat');
+    const pickerQuick = document.getElementById('pickerQuick');
+    const pickerCount = document.getElementById('pickerCount');
+    const pickerRangeStart = document.getElementById('pickerRangeStart');
+    const pickerRangeEnd = document.getElementById('pickerRangeEnd');
+    const pickerList = document.getElementById('pickerList');
+    const pickerPresetSound = document.getElementById('pickerPresetSound');
+    const pickerCustomSound = document.getElementById('pickerCustomSound');
+    const pickerCustomSoundFile = document.getElementById('pickerCustomSoundFile');
+    const pickerStatus = document.getElementById('pickerStatus');
+    const pickerNumberPad = document.getElementById('pickerNumberPad');
+    const pickerNumberInput = document.getElementById('pickerNumberInput');
+    const pickerNumberClose = document.getElementById('pickerNumberClose');
 
     const prevPageBtn = document.getElementById('prevPageBtn');
     const nextPageBtn = document.getElementById('nextPageBtn');
@@ -3622,8 +4079,8 @@
       }
 
       const rawWidths = new Array(n);
-      const minW = baseSize * 0.24;
-      const maxW = baseSize * 1.65;
+      const minW = baseSize * 0.32;
+      const maxW = baseSize * 2.1;
 
       let smoothedSpeed = 6.0;
       let smoothedW = baseSize * 0.85;
@@ -7803,6 +8260,574 @@
       alarmToggle.setAttribute('aria-pressed', String(state.alarmOn));
       renderVolume();
       setMode('countdown');
+    })();
+
+    (function setupPickerWidget() {
+      const PREFS_KEY = 'whiteboardPickerPrefs';
+      const presetAudioUrl = new URL('./assets/BR10000010.wav', window.location.href).href;
+      const resultAudioUrl = new URL('./assets/BR10000020.wav', window.location.href).href;
+      let presetAudioBuffer = null;
+      let resultAudioBuffer = null;
+      let customAudio = null;
+      let customAudioBuffer = null;
+      let customAudioUrl = '';
+      let customAudioDuration = 0;
+      let audioContext = null;
+      let activeNumberInput = null;
+      let usedCandidates = new Set();
+      let animationTimer = null;
+      let isPicking = false;
+      let dragState = null;
+      let shortcutDragState = null;
+      let suppressShortcutClick = false;
+      let pickerSettings = { version: 1, groups: [] };
+      let preferredList = '';
+
+      function getAllMembers() {
+        return pickerSettings.groups.flatMap(group => group.members);
+      }
+
+      function renderPickerListOptions() {
+        const selectedValue = pickerList.value;
+        pickerList.replaceChildren();
+        const options = [
+          { value: 'irs', label: `IRS 名單 (${getAllMembers().length}/${getAllMembers().length})` },
+          { value: 'attendance', label: `出席名單 (${getAllMembers().length}/${getAllMembers().length})` },
+          { value: 'range', label: '自訂範圍' },
+          ...pickerSettings.groups.map(group => ({
+            value: group.id,
+            label: `${group.name} (${group.members.length}/${group.members.length})`
+          }))
+        ];
+        options.forEach(optionData => {
+          const option = document.createElement('option');
+          option.value = optionData.value;
+          option.textContent = optionData.label;
+          pickerList.appendChild(option);
+        });
+        if (options.some(option => option.value === selectedValue)) pickerList.value = selectedValue;
+        else pickerList.value = 'irs';
+      }
+
+      function applyPickerSettings(settings) {
+        pickerSettings = settings && Array.isArray(settings.groups)
+          ? settings
+          : { version: 1, groups: [] };
+        renderPickerListOptions();
+        if (preferredList && Array.from(pickerList.options).some(option => option.value === preferredList)) {
+          pickerList.value = preferredList;
+        }
+        usedCandidates.clear();
+        updatePickerStatus();
+      }
+
+      function savePrefs() {
+        try {
+          localStorage.setItem(PREFS_KEY, JSON.stringify({
+            repeat: pickerRepeat.checked,
+            quick: pickerQuick.checked,
+            count: pickerCount.value,
+            rangeStart: pickerRangeStart.value,
+            rangeEnd: pickerRangeEnd.value,
+            list: pickerList.value,
+            presetSound: pickerPresetSound.checked,
+            customSound: pickerCustomSound.checked,
+            position: {
+              left: pickerWidget.style.left,
+              top: pickerWidget.style.top
+            },
+            shortcutPosition: {
+              left: pickerShortcutBtn.style.left,
+              top: pickerShortcutBtn.style.top
+            }
+          }));
+        } catch (error) {
+          console.error('無法儲存挑人設定。', error);
+        }
+      }
+
+      function loadPrefs() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+          if (typeof saved.repeat === 'boolean') pickerRepeat.checked = saved.repeat;
+          if (typeof saved.quick === 'boolean') pickerQuick.checked = saved.quick;
+          if (['1', '2', '3', '4', '5', '6'].includes(saved.count)) pickerCount.value = saved.count;
+          if (Number.isFinite(Number(saved.rangeStart))) pickerRangeStart.value = saved.rangeStart;
+          if (Number.isFinite(Number(saved.rangeEnd))) pickerRangeEnd.value = saved.rangeEnd;
+          preferredList = typeof saved.list === 'string' ? saved.list : '';
+          if (Array.from(pickerList.options).some(option => option.value === saved.list)) pickerList.value = saved.list;
+          if (typeof saved.presetSound === 'boolean') pickerPresetSound.checked = saved.presetSound;
+          if (typeof saved.customSound === 'boolean' && saved.customSound) {
+            pickerCustomSound.checked = false;
+            pickerPresetSound.checked = true;
+          }
+          if (
+            saved.position &&
+            Number.isFinite(parseFloat(saved.position.left)) &&
+            Number.isFinite(parseFloat(saved.position.top))
+          ) {
+            pickerWidget.style.left = saved.position.left;
+            pickerWidget.style.top = saved.position.top;
+            pickerWidget.style.transform = 'none';
+          }
+          if (
+            saved.shortcutPosition &&
+            Number.isFinite(parseFloat(saved.shortcutPosition.left)) &&
+            Number.isFinite(parseFloat(saved.shortcutPosition.top))
+          ) {
+            pickerShortcutBtn.style.left = saved.shortcutPosition.left;
+            pickerShortcutBtn.style.top = saved.shortcutPosition.top;
+          }
+        } catch (error) {
+          console.error('無法載入挑人設定。', error);
+        }
+      }
+
+      function setWidgetVisible(visible) {
+        if (visible && !pickerWidget.style.left) {
+          const rect = pickerWidget.getBoundingClientRect();
+          pickerWidget.style.left = `${rect.left}px`;
+          pickerWidget.style.top = `${rect.top}px`;
+          pickerWidget.style.transform = 'none';
+        }
+        if (visible) setShortcutVisible(false);
+        pickerWidget.hidden = !visible;
+        pickerBtn.classList.toggle('active', visible);
+        pickerBtn.setAttribute('aria-pressed', String(visible));
+        if (!visible) closeNumberPad();
+      }
+
+      function setShortcutVisible(visible) {
+        pickerShortcutBtn.hidden = !visible;
+        if (visible && !pickerShortcutBtn.style.left) {
+          const rect = pickerShortcutBtn.getBoundingClientRect();
+          pickerShortcutBtn.style.left = `${rect.left}px`;
+          pickerShortcutBtn.style.top = `${rect.top}px`;
+        }
+      }
+
+      function minimizePicker() {
+        setWidgetVisible(false);
+        setShortcutVisible(true);
+      }
+
+      function clampRangeValue(input) {
+        const value = Math.min(999, Math.max(1, Math.round(Number(input.value) || 1)));
+        input.value = String(value);
+        return value;
+      }
+
+      function getCandidates() {
+        const start = clampRangeValue(pickerRangeStart);
+        const end = clampRangeValue(pickerRangeEnd);
+        const low = Math.min(start, end);
+        const high = Math.max(start, end);
+        const rangeSize = high - low + 1;
+        const listChoice = pickerList.value;
+
+        if (listChoice === 'irs' || listChoice === 'attendance') {
+          return getAllMembers().map(member => ({ id: member.id, name: member.name || '未命名', image: member.image }));
+        }
+        const group = pickerSettings.groups.find(item => item.id === listChoice);
+        if (group) {
+          return group.members.map(member => ({ id: member.id, name: member.name || '未命名', image: member.image }));
+        }
+        return Array.from({ length: rangeSize }, (_, index) => ({
+          id: `range-${low + index}`,
+          name: String(low + index),
+          image: ''
+        }));
+      }
+
+      function getAvailableCandidates() {
+        const candidates = getCandidates();
+        if (pickerRepeat.checked) return candidates;
+        const available = candidates.filter(candidate => !usedCandidates.has(candidate.id));
+        if (available.length === 0) {
+          usedCandidates.clear();
+          return candidates;
+        }
+        return available;
+      }
+
+      function shuffle(values) {
+        const copy = values.slice();
+        for (let index = copy.length - 1; index > 0; index -= 1) {
+          const randomIndex = Math.floor(Math.random() * (index + 1));
+          [copy[index], copy[randomIndex]] = [copy[randomIndex], copy[index]];
+        }
+        return copy;
+      }
+
+      function renderResult(values) {
+        pickerResult.replaceChildren();
+        if (values.length === 1) {
+          const person = document.createElement('div');
+          person.className = 'picker-result-person';
+          if (values[0].image) {
+            const image = document.createElement('img');
+            image.src = values[0].image;
+            image.alt = `${values[0].name}照片`;
+            person.appendChild(image);
+          }
+          const name = document.createElement('span');
+          name.textContent = values[0].name;
+          person.appendChild(name);
+          pickerResult.appendChild(person);
+        } else {
+          pickerResult.style.setProperty('--picker-columns', String(values.length === 3 || values.length >= 5 ? 3 : 2));
+          values.forEach(value => {
+            const card = document.createElement('div');
+            card.className = 'picker-result-card';
+            if (value.image) {
+              const image = document.createElement('img');
+              image.src = value.image;
+              image.alt = `${value.name}照片`;
+              card.appendChild(image);
+            }
+            const name = document.createElement('span');
+            name.textContent = value.name;
+            card.appendChild(name);
+            pickerResult.appendChild(card);
+          });
+        }
+        pickerResult.classList.toggle('pick-multi', values.length > 1);
+      }
+
+      function ensureAudioContext() {
+        if (!audioContext) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) throw new Error('此裝置不支援 Web Audio。');
+          audioContext = new AudioContextClass();
+        }
+        if (audioContext.state === 'suspended') audioContext.resume();
+        return audioContext;
+      }
+
+      function loadAudioBuffer(url) {
+        return new Promise((resolve, reject) => {
+          const request = new XMLHttpRequest();
+          request.open('GET', url, true);
+          request.responseType = 'arraybuffer';
+          request.onload = () => {
+            if (request.status !== 0 && request.status >= 400) {
+              reject(new Error(`音效載入失敗（${request.status}）。`));
+              return;
+            }
+            ensureAudioContext().decodeAudioData(
+              request.response,
+              resolve,
+              () => reject(new Error('音效格式無法解碼。'))
+            );
+          };
+          request.onerror = () => reject(new Error('無法讀取音效檔。'));
+          request.send();
+        });
+      }
+
+      function playAudioBuffer(buffer, durationSeconds) {
+        if (!buffer) return;
+        const context = ensureAudioContext();
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.connect(context.destination);
+        source.start(0);
+        if (Number.isFinite(durationSeconds)) {
+          setTimeout(() => {
+            try {
+              source.stop();
+            } catch (error) {
+              if (error.name !== 'InvalidStateError') throw error;
+            }
+          }, durationSeconds * 1000);
+        }
+      }
+
+      async function playPresetSound(durationSeconds) {
+        const customSelected = pickerCustomSound.checked && customAudio;
+        if (!pickerPresetSound.checked && !pickerCustomSound.checked) return;
+        try {
+          ensureAudioContext();
+          if (customSelected) {
+            if (!customAudioBuffer) customAudioBuffer = await loadAudioBuffer(customAudioUrl);
+            playAudioBuffer(customAudioBuffer, durationSeconds);
+          } else {
+            if (!presetAudioBuffer) presetAudioBuffer = await loadAudioBuffer(presetAudioUrl);
+            playAudioBuffer(presetAudioBuffer, durationSeconds);
+          }
+        } catch (error) {
+          console.error('無法播放挑人音效。', error);
+          pickerStatus.textContent = '無法播放挑人音效。';
+        }
+      }
+
+      async function playResultSound() {
+        try {
+          ensureAudioContext();
+          if (!resultAudioBuffer) resultAudioBuffer = await loadAudioBuffer(resultAudioUrl);
+          playAudioBuffer(resultAudioBuffer);
+        } catch (error) {
+          console.error('無法播放抽中音效。', error);
+        }
+      }
+
+      function getPickDuration(audio) {
+        const duration = audio && Number.isFinite(audio.duration) ? audio.duration : customAudioDuration;
+        return Math.min(16, duration || 6.734);
+      }
+
+      function finishPick(values) {
+        isPicking = false;
+        clearInterval(animationTimer);
+        animationTimer = null;
+        pickerResult.classList.remove('pick-running');
+        pickerPlayBtn.disabled = false;
+        renderResult(values);
+        if (!pickerRepeat.checked) values.forEach(value => usedCandidates.add(value.id));
+        pickerStatus.textContent = `已抽出：${values.map(value => value.name).join('、')}。`;
+        playResultSound();
+      }
+
+      function startPick() {
+        if (isPicking) return;
+        const count = Number(pickerCount.value);
+        pickerWidget.dataset.pickerCount = String(count);
+        const available = getAvailableCandidates();
+        if (count > available.length) {
+          pickerStatus.textContent = `可抽項目不足，目前只剩 ${available.length} 個。`;
+          return;
+        }
+
+        isPicking = true;
+        pickerPlayBtn.disabled = true;
+        pickerResult.classList.add('pick-running');
+        pickerStatus.textContent = '正在挑人…';
+        const audio = pickerCustomSound.checked && customAudio ? customAudio : null;
+        const audioDuration = getPickDuration(audio);
+        const duration = pickerQuick.checked ? 1300 : Math.max(2200, audioDuration * 1000);
+        const interval = pickerQuick.checked ? 55 : 90;
+        playPresetSound(pickerQuick.checked ? 1.3 : undefined);
+        const startedAt = performance.now();
+        animationTimer = setInterval(() => {
+          const candidates = shuffle(available);
+          renderResult(candidates.slice(0, count));
+          if (performance.now() - startedAt >= duration) {
+            finishPick(shuffle(available).slice(0, count));
+          }
+        }, interval);
+      }
+
+      function openNumberPad(input) {
+        activeNumberInput = input;
+        pickerNumberInput.value = input.value;
+        const rect = input.getBoundingClientRect();
+        pickerNumberPad.hidden = false;
+        pickerNumberPad.style.left = `${Math.min(window.innerWidth - 260, Math.max(8, rect.left - 70))}px`;
+        pickerNumberPad.style.top = `${Math.min(window.innerHeight - 330, Math.max(8, rect.bottom + 8))}px`;
+        pickerNumberInput.focus();
+        pickerNumberInput.select();
+      }
+
+      function closeNumberPad() {
+        pickerNumberPad.hidden = true;
+        activeNumberInput = null;
+      }
+
+      function commitNumberPad() {
+        if (!activeNumberInput) return;
+        activeNumberInput.value = pickerNumberInput.value;
+        clampRangeValue(activeNumberInput);
+        usedCandidates.clear();
+        savePrefs();
+        updatePickerStatus();
+        closeNumberPad();
+      }
+
+      function updatePickerStatus() {
+        const count = Number(pickerCount.value);
+        const candidates = getCandidates();
+        const source = pickerList.options[pickerList.selectedIndex].text;
+        pickerStatus.textContent = count === 1
+          ? `${source}，可抽 ${candidates.length} 個項目。`
+          : `${source}，一次抽 ${count} 個。`;
+      }
+
+      pickerBtn.addEventListener('click', () => setWidgetVisible(pickerWidget.hidden));
+      pickerCloseBtn.addEventListener('click', () => setWidgetVisible(false));
+      pickerMinimizeBtn.addEventListener('click', minimizePicker);
+      pickerShortcutBtn.addEventListener('click', () => {
+        if (suppressShortcutClick) {
+          suppressShortcutClick = false;
+          return;
+        }
+        setShortcutVisible(false);
+        setWidgetVisible(true);
+      });
+      pickerPlayBtn.addEventListener('click', startPick);
+      [pickerRepeat, pickerQuick, pickerPresetSound, pickerCustomSound].forEach(control => {
+        control.addEventListener('change', () => {
+          if (control === pickerPresetSound && pickerPresetSound.checked) pickerCustomSound.checked = false;
+          if (control === pickerCustomSound && pickerCustomSound.checked) {
+            pickerPresetSound.checked = false;
+            pickerCustomSoundFile.click();
+          }
+          if (control === pickerRepeat) usedCandidates.clear();
+          savePrefs();
+          updatePickerStatus();
+        });
+      });
+      pickerCustomSoundFile.addEventListener('change', () => {
+        const file = pickerCustomSoundFile.files && pickerCustomSoundFile.files[0];
+        if (!file) {
+          pickerCustomSound.checked = false;
+          pickerPresetSound.checked = true;
+          savePrefs();
+          updatePickerStatus();
+          return;
+        }
+        if (customAudioUrl) URL.revokeObjectURL(customAudioUrl);
+        customAudioUrl = URL.createObjectURL(file);
+        customAudio = new Audio(customAudioUrl);
+        customAudio.preload = 'auto';
+        customAudioDuration = 0;
+        customAudio.addEventListener('loadedmetadata', () => {
+          customAudioDuration = Number.isFinite(customAudio.duration) ? customAudio.duration : 0;
+        }, { once: true });
+        customAudioBuffer = null;
+        pickerStatus.textContent = `已選用自訂音效：${file.name}`;
+        savePrefs();
+      });
+      pickerCount.addEventListener('change', () => {
+        usedCandidates.clear();
+        pickerWidget.dataset.pickerCount = pickerCount.value;
+        savePrefs();
+        updatePickerStatus();
+      });
+      pickerList.addEventListener('change', () => {
+        usedCandidates.clear();
+        savePrefs();
+        updatePickerStatus();
+      });
+      [pickerRangeStart, pickerRangeEnd].forEach(input => {
+        input.addEventListener('focus', () => openNumberPad(input));
+        input.addEventListener('change', () => {
+          clampRangeValue(input);
+          usedCandidates.clear();
+          savePrefs();
+          updatePickerStatus();
+        });
+      });
+      pickerNumberClose.addEventListener('click', closeNumberPad);
+      const pickerHeader = pickerWidget.querySelector('.picker-header');
+      pickerHeader.addEventListener('pointerdown', event => {
+        if (event.target.closest('button')) return;
+        const rect = pickerWidget.getBoundingClientRect();
+        dragState = {
+          pointerId: event.pointerId,
+          offsetX: event.clientX - rect.left,
+          offsetY: event.clientY - rect.top
+        };
+        pickerHeader.setPointerCapture(event.pointerId);
+      });
+      pickerHeader.addEventListener('pointermove', event => {
+        if (!dragState || dragState.pointerId !== event.pointerId) return;
+        const rect = pickerWidget.getBoundingClientRect();
+        const left = Math.min(window.innerWidth - rect.width, Math.max(0, event.clientX - dragState.offsetX));
+        const top = Math.min(window.innerHeight - rect.height, Math.max(0, event.clientY - dragState.offsetY));
+        pickerWidget.style.left = `${left}px`;
+        pickerWidget.style.top = `${top}px`;
+        pickerWidget.style.transform = 'none';
+      });
+      pickerHeader.addEventListener('pointerup', event => {
+        if (!dragState || dragState.pointerId !== event.pointerId) return;
+        dragState = null;
+        pickerHeader.releasePointerCapture(event.pointerId);
+        savePrefs();
+      });
+      pickerHeader.addEventListener('pointercancel', () => {
+        dragState = null;
+      });
+      pickerShortcutBtn.addEventListener('pointerdown', event => {
+        if (event.button !== 0) return;
+        const rect = pickerShortcutBtn.getBoundingClientRect();
+        shortcutDragState = {
+          pointerId: event.pointerId,
+          offsetX: event.clientX - rect.left,
+          offsetY: event.clientY - rect.top,
+          startX: event.clientX,
+          startY: event.clientY,
+          moved: false
+        };
+        pickerShortcutBtn.setPointerCapture(event.pointerId);
+      });
+      pickerShortcutBtn.addEventListener('pointermove', event => {
+        if (!shortcutDragState || shortcutDragState.pointerId !== event.pointerId) return;
+        if (
+          Math.abs(event.clientX - shortcutDragState.startX) >= 3 ||
+          Math.abs(event.clientY - shortcutDragState.startY) >= 3
+        ) {
+          shortcutDragState.moved = true;
+        }
+        if (!shortcutDragState.moved) return;
+        const rect = pickerShortcutBtn.getBoundingClientRect();
+        const left = Math.min(window.innerWidth - rect.width, Math.max(0, event.clientX - shortcutDragState.offsetX));
+        const top = Math.min(window.innerHeight - rect.height, Math.max(0, event.clientY - shortcutDragState.offsetY));
+        pickerShortcutBtn.style.left = `${left}px`;
+        pickerShortcutBtn.style.top = `${top}px`;
+      });
+      pickerShortcutBtn.addEventListener('pointerup', event => {
+        if (!shortcutDragState || shortcutDragState.pointerId !== event.pointerId) return;
+        suppressShortcutClick = shortcutDragState.moved;
+        shortcutDragState = null;
+        pickerShortcutBtn.releasePointerCapture(event.pointerId);
+        savePrefs();
+      });
+      pickerShortcutBtn.addEventListener('pointercancel', () => {
+        shortcutDragState = null;
+      });
+      pickerNumberPad.addEventListener('click', event => {
+        const button = event.target.closest('button[data-key]');
+        if (!button) return;
+        const key = button.dataset.key;
+        if (key === 'ok') {
+          commitNumberPad();
+        } else if (key === 'back') {
+          pickerNumberInput.value = pickerNumberInput.value.slice(0, -1);
+        } else if (key === 'c') {
+          pickerNumberInput.value = '';
+        } else if (key === '.') {
+          if (!pickerNumberInput.value.includes('.')) pickerNumberInput.value += '.';
+        } else {
+          pickerNumberInput.value += key;
+        }
+      });
+      window.addEventListener('pointerdown', event => {
+        if (
+          pickerNumberPad.hidden ||
+          pickerNumberPad.contains(event.target) ||
+          pickerRangeStart.contains(event.target) ||
+          pickerRangeEnd.contains(event.target)
+        ) return;
+        closeNumberPad();
+      });
+      window.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !pickerWidget.hidden) setWidgetVisible(false);
+        if (event.key === 'Escape' && !pickerNumberPad.hidden) closeNumberPad();
+      });
+      if (window.whiteboardApp) {
+        window.whiteboardApp.getPickerSettings()
+          .then(applyPickerSettings)
+          .catch(error => {
+            console.error('無法載入挑人設定。', error);
+            pickerStatus.textContent = '無法載入挑人設定。';
+          });
+        window.whiteboardApp.onPickerSettingsUpdated(applyPickerSettings);
+      }
+
+      loadPrefs();
+      pickerWidget.dataset.pickerCount = pickerCount.value;
+      renderPickerListOptions();
+      updatePickerStatus();
     })();
     startSparkleAnimation();
   </script>

@@ -66,6 +66,31 @@
     .appearance-control { display: grid; gap: 6px; font-size: 14px; }
     .appearance-control select { width: 100%; padding: 9px; border: 1px solid #68737e; border-radius: 6px; background: #20252a; color: #fff; font: inherit; }
     .appearance-preview { height: 130px; border: 1px solid #6b747c; border-radius: 7px; background-color: #fff; background-image: radial-gradient(#8b949b 1px, transparent 1px); background-size: 18px 18px; }
+    .picker-settings-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid #49515a; border-radius: 9px; background: #343b42; }
+    .picker-settings-toolbar { display: flex; align-items: center; gap: 8px; }
+    .picker-settings-toolbar select,
+    .picker-settings-toolbar input,
+    .picker-member-fields input {
+      min-width: 0;
+      padding: 8px;
+      border: 1px solid #68737e;
+      border-radius: 6px;
+      background: #20252a;
+      color: #fff;
+      font: inherit;
+    }
+    .picker-settings-toolbar select { flex: 1; }
+    .picker-settings-toolbar input { width: 180px; }
+    .picker-member-list { display: flex; flex-direction: column; gap: 10px; }
+    .picker-member-row { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 10px; padding: 10px; border: 1px solid #49515a; border-radius: 8px; background: #2d3339; }
+    .picker-member-photo { display: flex; width: 64px; height: 64px; align-items: center; justify-content: center; overflow: hidden; border: 1px solid #68737e; border-radius: 8px; background: #20252a; color: #9aa3ab; font-size: 12px; cursor: pointer; }
+    .picker-member-photo img { width: 100%; height: 100%; object-fit: cover; }
+    .picker-member-fields { display: flex; flex-direction: column; gap: 6px; }
+    .picker-member-fields label { color: #cbd2d9; font-size: 12px; }
+    .picker-member-fields input { width: 100%; }
+    .picker-member-delete { background: #b52e3a; }
+    .picker-member-delete:hover { background: #d43b48; }
+    #pickerSettingsStatus { min-height: 20px; color: #cbd2d9; font-size: 13px; }
     .settings-row-icon { display: inline-flex; vertical-align: middle; margin-left: 8px; color: #cbd2d9; font-size: 16px; line-height: 1; }
     .settings-row-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .page-thumbnail { cursor: zoom-in; }
@@ -112,6 +137,7 @@
       <button class="settings-tab active" type="button" data-panel="toolbarPanel" aria-selected="true">工具列</button>
       <button class="settings-tab" type="button" data-panel="pagePanel" aria-selected="false">頁面設定</button>
       <button class="settings-tab" type="button" data-panel="appearancePanel" aria-selected="false">白板外觀</button>
+      <button class="settings-tab" type="button" data-panel="pickerPanel" aria-selected="false">挑人設定</button>
     </nav>
     <section id="toolbarPanel">
       <p>勾選工具以顯示，使用上下按鈕調整排列順序。設定會自動儲存。</p>
@@ -153,6 +179,19 @@
       </div>
       <p id="appearanceStatus" role="status" aria-live="polite"></p>
     </section>
+    <section id="pickerPanel" hidden>
+      <p>設定組別、成員名稱與照片。資料會立即同步到挑人面板。</p>
+      <div class="picker-settings-card">
+        <div class="picker-settings-toolbar">
+          <select id="pickerGroupSelect" aria-label="選擇組別"></select>
+          <input id="pickerGroupName" type="text" maxlength="40" aria-label="組別名稱">
+          <button id="pickerAddGroupBtn" type="button">＋ 新增組別</button>
+          <button id="pickerAddMemberBtn" type="button">＋ 新增成員</button>
+        </div>
+        <div id="pickerMemberList" class="picker-member-list"></div>
+      </div>
+      <p id="pickerSettingsStatus" role="status" aria-live="polite"></p>
+    </section>
   </main>
   <div id="pagePreview" hidden>
     <img id="pagePreviewImage" alt="">
@@ -173,6 +212,7 @@
       openFile: '開啟檔案',
       screenshot: '螢幕擷取',
       timer: '計時器',
+      picker: '挑人',
       pageNavigation: '頁面導覽',
       newPage: '新增頁面',
       deletePage: '刪除目前頁面',
@@ -195,6 +235,7 @@
       openFile: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
       screenshot: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
       timer: '<circle cx="12" cy="14" r="8"/><path d="M12 10v4l2.5 2.5M9.5 2h5M12 2v4"/>',
+      picker: '<circle cx="12" cy="7" r="3.5"/><path d="M5.5 20v-1.5a6.5 6.5 0 0 1 13 0V20"/><path d="M3 8.5a2.5 2.5 0 1 1 2.5-2.5M21 8.5a2.5 2.5 0 1 0-2.5-2.5"/>',
       pageNavigation: '<polyline points="9 6 3 12 9 18"/><polyline points="15 6 21 12 15 18"/>',
       newPage: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
       clear: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
@@ -214,9 +255,16 @@
     const densitySelect = document.getElementById('densitySelect');
     const appearancePreview = document.getElementById('appearancePreview');
     const appearanceStatus = document.getElementById('appearanceStatus');
+    const pickerGroupSelect = document.getElementById('pickerGroupSelect');
+    const pickerGroupName = document.getElementById('pickerGroupName');
+    const pickerAddGroupBtn = document.getElementById('pickerAddGroupBtn');
+    const pickerAddMemberBtn = document.getElementById('pickerAddMemberBtn');
+    const pickerMemberList = document.getElementById('pickerMemberList');
+    const pickerSettingsStatus = document.getElementById('pickerSettingsStatus');
     let pagePreviewToken = 0;
     let toolbarSettings = { order: toolbarIds.slice(), hidden: [] };
     let boardAppearance = { surface: 'whiteboard', pattern: 'dots', spacing: 18 };
+    let pickerSettings = { version: 1, groups: [] };
     let pageOverview = null;
 
     function normalizeSettings(settings) {
@@ -396,6 +444,135 @@
     patternSelect.addEventListener('change', saveAppearance);
     densitySelect.addEventListener('change', saveAppearance);
 
+    function selectedPickerGroup() {
+      return pickerSettings.groups.find(group => group.id === pickerGroupSelect.value);
+    }
+
+    function renderPickerSettings() {
+      const selectedGroupId = pickerGroupSelect.value;
+      pickerGroupSelect.replaceChildren();
+      pickerSettings.groups.forEach(group => {
+        const option = document.createElement('option');
+        option.value = group.id;
+        option.textContent = group.name;
+        pickerGroupSelect.appendChild(option);
+      });
+      if (!pickerSettings.groups.some(group => group.id === selectedGroupId)) {
+        pickerGroupSelect.value = pickerSettings.groups[0]?.id || '';
+      } else {
+        pickerGroupSelect.value = selectedGroupId;
+      }
+      const group = selectedPickerGroup();
+      pickerGroupName.value = group?.name || '';
+      pickerMemberList.replaceChildren();
+      if (!group) return;
+      group.members.forEach(member => {
+        const row = document.createElement('div');
+        row.className = 'picker-member-row';
+        const photoLabel = document.createElement('label');
+        photoLabel.className = 'picker-member-photo';
+        photoLabel.title = '選擇成員照片';
+        photoLabel.textContent = member.image ? '' : '選擇照片';
+        if (member.image) {
+          const image = document.createElement('img');
+          image.src = member.image;
+          image.alt = `${member.name || '成員'}照片`;
+          photoLabel.appendChild(image);
+        }
+        const photoInput = document.createElement('input');
+        photoInput.type = 'file';
+        photoInput.accept = 'image/png,image/jpeg,image/gif,image/webp';
+        photoInput.hidden = true;
+        photoInput.addEventListener('change', () => {
+          const file = photoInput.files && photoInput.files[0];
+          if (!file) return;
+          if (file.size > 2 * 1024 * 1024) {
+            pickerSettingsStatus.textContent = '照片大小請勿超過 2 MB。';
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = () => {
+            member.image = String(reader.result);
+            savePickerSettings();
+          };
+          reader.onerror = () => {
+            pickerSettingsStatus.textContent = '無法讀取照片。';
+          };
+          reader.readAsDataURL(file);
+        });
+        photoLabel.appendChild(photoInput);
+
+        const fields = document.createElement('div');
+        fields.className = 'picker-member-fields';
+        const nameLabel = document.createElement('label');
+        nameLabel.textContent = '名稱';
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.maxLength = 40;
+        nameInput.value = member.name;
+        nameInput.addEventListener('change', () => {
+          member.name = nameInput.value.trim();
+          savePickerSettings();
+        });
+        fields.append(nameLabel, nameInput);
+
+        const deleteButton = document.createElement('button');
+        deleteButton.type = 'button';
+        deleteButton.className = 'picker-member-delete';
+        deleteButton.textContent = '刪除';
+        deleteButton.addEventListener('click', () => {
+          group.members = group.members.filter(item => item.id !== member.id);
+          savePickerSettings();
+        });
+        row.append(photoLabel, fields, deleteButton);
+        pickerMemberList.appendChild(row);
+      });
+    }
+
+    async function savePickerSettings() {
+      try {
+        pickerSettings = await window.whiteboardApp.savePickerSettings(pickerSettings);
+        pickerSettingsStatus.textContent = '設定已儲存。';
+        renderPickerSettings();
+      } catch (error) {
+        console.error('無法儲存挑人設定。', error);
+        pickerSettingsStatus.textContent = `無法儲存設定：${error.message || '請稍後再試。'}`;
+      }
+    }
+
+    pickerGroupSelect.addEventListener('change', renderPickerSettings);
+    pickerGroupName.addEventListener('change', () => {
+      const group = selectedPickerGroup();
+      if (!group) return;
+      group.name = pickerGroupName.value.trim();
+      savePickerSettings();
+    });
+    pickerAddGroupBtn.addEventListener('click', () => {
+      if (pickerSettings.groups.length >= 20) {
+        pickerSettingsStatus.textContent = '最多可建立 20 個組別。';
+        return;
+      }
+      const groupNumber = pickerSettings.groups.length + 1;
+      const group = {
+        id: `group-${Date.now()}`,
+        name: `第 ${groupNumber} 組`,
+        members: []
+      };
+      pickerSettings.groups.push(group);
+      pickerGroupSelect.value = group.id;
+      savePickerSettings();
+    });
+    pickerAddMemberBtn.addEventListener('click', () => {
+      const group = selectedPickerGroup();
+      if (!group) return;
+      group.members.push({
+        id: `${group.id}-member-${Date.now()}`,
+        name: `成員 ${group.members.length + 1}`,
+        image: ''
+      });
+      savePickerSettings();
+    });
+
     function setPageActionsDisabled(disabled) {
       pageAddBtn.disabled = disabled;
       pageList.querySelectorAll('button').forEach(button => {
@@ -465,6 +642,7 @@
         document.getElementById('toolbarPanel').hidden = activePanel !== 'toolbarPanel';
         document.getElementById('pagePanel').hidden = !showPages;
         document.getElementById('appearancePanel').hidden = activePanel !== 'appearancePanel';
+        document.getElementById('pickerPanel').hidden = activePanel !== 'pickerPanel';
         if (showPages && !pageOverview) loadPages();
       });
     });
@@ -534,10 +712,21 @@
       }
     }
 
+    async function loadPickerSettings() {
+      try {
+        pickerSettings = await window.whiteboardApp.getPickerSettings();
+        renderPickerSettings();
+      } catch (error) {
+        console.error('無法載入挑人設定。', error);
+        pickerSettingsStatus.textContent = `無法載入設定：${error.message || '請稍後再試。'}`;
+      }
+    }
+
     renderSettings();
     loadSettings();
     renderAppearance();
     loadAppearance();
+    loadPickerSettings();
   </script>
 </body>
 </html>

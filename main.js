@@ -146,7 +146,7 @@ while ($true) {
 `;
 const toolbarSettingIds = [
   'close', 'select', 'pen', 'eraser', 'text', 'shape', 'color', 'zoom', 'undo', 'redo',
-  'openFile', 'screenshot', 'timer', 'pageNavigation', 'newPage', 'deletePage', 'clear',
+  'openFile', 'screenshot', 'timer', 'picker', 'pageNavigation', 'newPage', 'deletePage', 'clear',
   'save', 'minimize'
 ];
 
@@ -525,6 +525,81 @@ function normalizeBoardAppearance(appearance) {
   const spacing = allowedSpacing.includes(appearance.spacing) ? appearance.spacing : 18;
   return { surface: appearance.surface, pattern: appearance.pattern, spacing };
 }
+
+function normalizePickerSettings(settings) {
+  if (!settings || !Array.isArray(settings.groups)) {
+    throw new Error('挑人設定格式無效。');
+  }
+  const groupIds = new Set();
+  const groups = settings.groups.slice(0, 20).map((group, groupIndex) => {
+    if (!group || typeof group.name !== 'string') {
+      throw new Error('挑人組別格式無效。');
+    }
+    const id = typeof group.id === 'string' && group.id ? group.id : `group-${groupIndex + 1}`;
+    if (groupIds.has(id)) throw new Error('挑人組別編號重複。');
+    groupIds.add(id);
+    const memberIds = new Set();
+    const members = (Array.isArray(group.members) ? group.members : []).slice(0, 100).map((member, memberIndex) => {
+      if (!member || typeof member.name !== 'string') {
+        throw new Error('挑人成員格式無效。');
+      }
+      const memberId = typeof member.id === 'string' && member.id ? member.id : `${id}-member-${memberIndex + 1}`;
+      if (memberIds.has(memberId)) throw new Error('挑人成員編號重複。');
+      memberIds.add(memberId);
+      const image = typeof member.image === 'string' && /^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(member.image)
+        ? member.image
+        : '';
+      return {
+        id: memberId,
+        name: member.name.trim().slice(0, 40),
+        image
+      };
+    });
+    return {
+      id,
+      name: group.name.trim().slice(0, 40) || `第 ${groupIndex + 1} 組`,
+      members
+    };
+  });
+  return { version: 1, groups };
+}
+
+function defaultPickerSettings() {
+  return {
+    version: 1,
+    groups: Array.from({ length: 6 }, (_, groupIndex) => ({
+      id: `group-${groupIndex + 1}`,
+      name: `第 ${groupIndex + 1} 組`,
+      members: Array.from({ length: 5 }, (_, memberIndex) => {
+        const number = groupIndex * 5 + memberIndex + 1;
+        return { id: `group-${groupIndex + 1}-member-${memberIndex + 1}`, name: String(number), image: '' };
+      })
+    }))
+  };
+}
+
+ipcMain.handle('app:get-picker-settings', async () => {
+  try {
+    const contents = await fs.readFile(path.join(app.getPath('userData'), 'picker-settings.json'), 'utf8');
+    return normalizePickerSettings(JSON.parse(contents));
+  } catch (error) {
+    if (error.code === 'ENOENT') return defaultPickerSettings();
+    throw error;
+  }
+});
+
+ipcMain.handle('app:save-picker-settings', async (_event, settings) => {
+  const normalized = normalizePickerSettings(settings);
+  await fs.writeFile(
+    path.join(app.getPath('userData'), 'picker-settings.json'),
+    JSON.stringify(normalized, null, 2),
+    'utf8'
+  );
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('app:picker-settings-updated', normalized);
+  }
+  return normalized;
+});
 
 ipcMain.handle('app:get-board-appearance', async () => {
   try {
