@@ -898,6 +898,7 @@
       border: 1.5px dashed #007bff;
       border-radius: 4px;
       outline: none;
+      caret-color: #007bff;
       resize: none;
       overflow: hidden;
       padding: 2px 4px;
@@ -7669,10 +7670,13 @@
     }
 
     clearBtn.addEventListener('click', () => {
-      if (paths.length > 0 || images.length > 0 || texts.length > 0) {
+      const retainedImages = images.filter(image => image.lockFixed);
+      if (paths.length > 0 || texts.length > 0 || retainedImages.length < images.length) {
         recordUndoStep();
       }
-      pages[currentPageIndex].paths = []; pages[currentPageIndex].images = []; pages[currentPageIndex].texts = [];
+      pages[currentPageIndex].paths = [];
+      pages[currentPageIndex].images = retainedImages;
+      pages[currentPageIndex].texts = [];
       paths = pages[currentPageIndex].paths; images = pages[currentPageIndex].images; texts = pages[currentPageIndex].texts;
       selectedPaths = []; selectedImages = []; selectedTexts = []; groupBounds = null; origGroupBounds = null;
       topRightMenuWrapper.style.display = 'none'; objectMenu.classList.remove('show'); opacitySubPanel.classList.remove('show'); canvasMenu.style.display = 'none';
