@@ -8280,24 +8280,37 @@
       let dragState = null;
       let shortcutDragState = null;
       let suppressShortcutClick = false;
-      let pickerSettings = { version: 1, groups: [] };
+      let pickerSettings = { version: 1, classes: [] };
       let preferredList = '';
 
       function getAllMembers() {
-        return pickerSettings.groups.flatMap(group => group.members);
+        return pickerSettings.classes.flatMap(pickerClass =>
+          pickerClass.groups.flatMap(group => group.members)
+        );
       }
 
       function renderPickerListOptions() {
         const selectedValue = pickerList.value;
         pickerList.replaceChildren();
+        const classOptions = pickerSettings.classes.map(pickerClass => {
+          const memberCount = pickerClass.groups.reduce((count, group) => count + group.members.length, 0);
+          return {
+            value: pickerClass.id,
+            label: `${pickerClass.name} (${memberCount}/${memberCount})`
+          };
+        });
+        const groupOptions = pickerSettings.classes.flatMap(pickerClass =>
+          pickerClass.groups.map(group => ({
+            value: group.id,
+            label: `${pickerClass.name} - ${group.name} (${group.members.length}/${group.members.length})`
+          }))
+        );
         const options = [
           { value: 'irs', label: `IRS 名單 (${getAllMembers().length}/${getAllMembers().length})` },
           { value: 'attendance', label: `出席名單 (${getAllMembers().length}/${getAllMembers().length})` },
           { value: 'range', label: '自訂範圍' },
-          ...pickerSettings.groups.map(group => ({
-            value: group.id,
-            label: `${group.name} (${group.members.length}/${group.members.length})`
-          }))
+          ...classOptions,
+          ...groupOptions
         ];
         options.forEach(optionData => {
           const option = document.createElement('option');
@@ -8310,9 +8323,9 @@
       }
 
       function applyPickerSettings(settings) {
-        pickerSettings = settings && Array.isArray(settings.groups)
+        pickerSettings = settings && Array.isArray(settings.classes)
           ? settings
-          : { version: 1, groups: [] };
+          : { version: 1, classes: [] };
         renderPickerListOptions();
         if (preferredList && Array.from(pickerList.options).some(option => option.value === preferredList)) {
           pickerList.value = preferredList;
@@ -8428,7 +8441,13 @@
         if (listChoice === 'irs' || listChoice === 'attendance') {
           return getAllMembers().map(member => ({ id: member.id, name: member.name || '未命名', image: member.image }));
         }
-        const group = pickerSettings.groups.find(item => item.id === listChoice);
+        const pickerClass = pickerSettings.classes.find(item => item.id === listChoice);
+        if (pickerClass) {
+          return pickerClass.groups.flatMap(group =>
+            group.members.map(member => ({ id: member.id, name: member.name || '未命名', image: member.image }))
+          );
+        }
+        const group = pickerSettings.classes.flatMap(item => item.groups).find(item => item.id === listChoice);
         if (group) {
           return group.members.map(member => ({ id: member.id, name: member.name || '未命名', image: member.image }));
         }

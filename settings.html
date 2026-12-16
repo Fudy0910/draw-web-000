@@ -68,6 +68,7 @@
     .appearance-preview { height: 130px; border: 1px solid #6b747c; border-radius: 7px; background-color: #fff; background-image: radial-gradient(#8b949b 1px, transparent 1px); background-size: 18px 18px; }
     .picker-settings-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid #49515a; border-radius: 9px; background: #343b42; }
     .picker-settings-toolbar { display: flex; align-items: center; gap: 8px; }
+    .picker-settings-toolbar + .picker-settings-toolbar { padding-top: 12px; border-top: 1px solid #49515a; }
     .picker-settings-toolbar select,
     .picker-settings-toolbar input,
     .picker-member-fields input {
@@ -81,6 +82,8 @@
     }
     .picker-settings-toolbar select { flex: 1; }
     .picker-settings-toolbar input { width: 180px; }
+    .picker-settings-delete { background: #b52e3a; }
+    .picker-settings-delete:hover { background: #d43b48; }
     .picker-member-list { display: flex; flex-direction: column; gap: 10px; }
     .picker-member-row { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 10px; padding: 10px; border: 1px solid #49515a; border-radius: 8px; background: #2d3339; }
     .picker-member-photo { display: flex; width: 64px; height: 64px; align-items: center; justify-content: center; overflow: hidden; border: 1px solid #68737e; border-radius: 8px; background: #20252a; color: #9aa3ab; font-size: 12px; cursor: pointer; }
@@ -121,6 +124,9 @@
       body { padding: 14px; }
       .settings-row { gap: 7px; padding: 7px; }
       .page-settings-toolbar { align-items: flex-start; flex-direction: column; }
+      .picker-settings-toolbar { flex-wrap: wrap; }
+      .picker-settings-toolbar select { min-width: 120px; }
+      .picker-settings-toolbar input { flex: 1; min-width: 120px; }
     }
   </style>
 </head>
@@ -180,12 +186,19 @@
       <p id="appearanceStatus" role="status" aria-live="polite"></p>
     </section>
     <section id="pickerPanel" hidden>
-      <p>設定組別、成員名稱與照片。資料會立即同步到挑人面板。</p>
+      <p>設定班級、組別、成員名稱與照片。資料會立即同步到挑人面板。</p>
       <div class="picker-settings-card">
+        <div class="picker-settings-toolbar">
+          <select id="pickerClassSelect" aria-label="選擇班級"></select>
+          <input id="pickerClassName" type="text" maxlength="40" aria-label="班級名稱">
+          <button id="pickerAddClassBtn" type="button">＋ 新增班級</button>
+          <button id="pickerDeleteClassBtn" class="picker-settings-delete" type="button">刪除班級</button>
+        </div>
         <div class="picker-settings-toolbar">
           <select id="pickerGroupSelect" aria-label="選擇組別"></select>
           <input id="pickerGroupName" type="text" maxlength="40" aria-label="組別名稱">
           <button id="pickerAddGroupBtn" type="button">＋ 新增組別</button>
+          <button id="pickerDeleteGroupBtn" class="picker-settings-delete" type="button">刪除組別</button>
           <button id="pickerAddMemberBtn" type="button">＋ 新增成員</button>
         </div>
         <div id="pickerMemberList" class="picker-member-list"></div>
@@ -255,16 +268,21 @@
     const densitySelect = document.getElementById('densitySelect');
     const appearancePreview = document.getElementById('appearancePreview');
     const appearanceStatus = document.getElementById('appearanceStatus');
+    const pickerClassSelect = document.getElementById('pickerClassSelect');
+    const pickerClassName = document.getElementById('pickerClassName');
+    const pickerAddClassBtn = document.getElementById('pickerAddClassBtn');
+    const pickerDeleteClassBtn = document.getElementById('pickerDeleteClassBtn');
     const pickerGroupSelect = document.getElementById('pickerGroupSelect');
     const pickerGroupName = document.getElementById('pickerGroupName');
     const pickerAddGroupBtn = document.getElementById('pickerAddGroupBtn');
+    const pickerDeleteGroupBtn = document.getElementById('pickerDeleteGroupBtn');
     const pickerAddMemberBtn = document.getElementById('pickerAddMemberBtn');
     const pickerMemberList = document.getElementById('pickerMemberList');
     const pickerSettingsStatus = document.getElementById('pickerSettingsStatus');
     let pagePreviewToken = 0;
     let toolbarSettings = { order: toolbarIds.slice(), hidden: [] };
     let boardAppearance = { surface: 'whiteboard', pattern: 'dots', spacing: 18 };
-    let pickerSettings = { version: 1, groups: [] };
+    let pickerSettings = { version: 1, classes: [] };
     let pageOverview = null;
 
     function normalizeSettings(settings) {
@@ -444,26 +462,54 @@
     patternSelect.addEventListener('change', saveAppearance);
     densitySelect.addEventListener('change', saveAppearance);
 
+    function selectedPickerClass() {
+      return pickerSettings.classes.find(item => item.id === pickerClassSelect.value);
+    }
+
     function selectedPickerGroup() {
-      return pickerSettings.groups.find(group => group.id === pickerGroupSelect.value);
+      return selectedPickerClass()?.groups.find(group => group.id === pickerGroupSelect.value);
     }
 
     function renderPickerSettings() {
+      const selectedClassId = pickerClassSelect.value;
+      pickerClassSelect.replaceChildren();
+      pickerSettings.classes.forEach(item => {
+        const option = document.createElement('option');
+        option.value = item.id;
+        option.textContent = item.name;
+        pickerClassSelect.appendChild(option);
+      });
+      if (!pickerSettings.classes.some(item => item.id === selectedClassId)) {
+        pickerClassSelect.value = pickerSettings.classes[0]?.id || '';
+      } else {
+        pickerClassSelect.value = selectedClassId;
+      }
+
+      const selectedClass = selectedPickerClass();
+      pickerClassName.value = selectedClass?.name || '';
+      pickerClassName.disabled = !selectedClass;
+      pickerDeleteClassBtn.disabled = !selectedClass;
+      pickerAddGroupBtn.disabled = !selectedClass;
+
       const selectedGroupId = pickerGroupSelect.value;
       pickerGroupSelect.replaceChildren();
-      pickerSettings.groups.forEach(group => {
+      (selectedClass?.groups || []).forEach(group => {
         const option = document.createElement('option');
         option.value = group.id;
         option.textContent = group.name;
         pickerGroupSelect.appendChild(option);
       });
-      if (!pickerSettings.groups.some(group => group.id === selectedGroupId)) {
-        pickerGroupSelect.value = pickerSettings.groups[0]?.id || '';
+      if (!selectedClass?.groups.some(group => group.id === selectedGroupId)) {
+        pickerGroupSelect.value = selectedClass?.groups[0]?.id || '';
       } else {
         pickerGroupSelect.value = selectedGroupId;
       }
       const group = selectedPickerGroup();
       pickerGroupName.value = group?.name || '';
+      pickerGroupSelect.disabled = !selectedClass;
+      pickerGroupName.disabled = !group;
+      pickerDeleteGroupBtn.disabled = !group;
+      pickerAddMemberBtn.disabled = !group;
       pickerMemberList.replaceChildren();
       if (!group) return;
       group.members.forEach(member => {
@@ -540,6 +586,34 @@
       }
     }
 
+    pickerClassSelect.addEventListener('change', renderPickerSettings);
+    pickerClassName.addEventListener('change', () => {
+      const item = selectedPickerClass();
+      if (!item) return;
+      item.name = pickerClassName.value.trim();
+      savePickerSettings();
+    });
+    pickerAddClassBtn.addEventListener('click', () => {
+      if (pickerSettings.classes.length >= 20) {
+        pickerSettingsStatus.textContent = '最多可建立 20 個班級。';
+        return;
+      }
+      const item = {
+        id: `class-${Date.now()}`,
+        name: `班級 ${pickerSettings.classes.length + 1}`,
+        groups: []
+      };
+      pickerSettings.classes.push(item);
+      pickerClassSelect.value = item.id;
+      pickerGroupSelect.value = '';
+      savePickerSettings();
+    });
+    pickerDeleteClassBtn.addEventListener('click', () => {
+      const item = selectedPickerClass();
+      if (!item || !confirm(`確定要刪除「${item.name}」及其中所有組別與成員嗎？此操作無法復原。`)) return;
+      pickerSettings.classes = pickerSettings.classes.filter(value => value.id !== item.id);
+      savePickerSettings();
+    });
     pickerGroupSelect.addEventListener('change', renderPickerSettings);
     pickerGroupName.addEventListener('change', () => {
       const group = selectedPickerGroup();
@@ -548,18 +622,28 @@
       savePickerSettings();
     });
     pickerAddGroupBtn.addEventListener('click', () => {
-      if (pickerSettings.groups.length >= 20) {
+      const item = selectedPickerClass();
+      if (!item) return;
+      const groupCount = pickerSettings.classes.reduce((count, current) => count + current.groups.length, 0);
+      if (groupCount >= 20) {
         pickerSettingsStatus.textContent = '最多可建立 20 個組別。';
         return;
       }
-      const groupNumber = pickerSettings.groups.length + 1;
+      const groupNumber = item.groups.length + 1;
       const group = {
-        id: `group-${Date.now()}`,
+        id: `${item.id}-group-${Date.now()}`,
         name: `第 ${groupNumber} 組`,
         members: []
       };
-      pickerSettings.groups.push(group);
+      item.groups.push(group);
       pickerGroupSelect.value = group.id;
+      savePickerSettings();
+    });
+    pickerDeleteGroupBtn.addEventListener('click', () => {
+      const item = selectedPickerClass();
+      const group = selectedPickerGroup();
+      if (!item || !group || !confirm(`確定要刪除「${group.name}」及其中所有成員嗎？此操作無法復原。`)) return;
+      item.groups = item.groups.filter(value => value.id !== group.id);
       savePickerSettings();
     });
     pickerAddMemberBtn.addEventListener('click', () => {

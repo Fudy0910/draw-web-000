@@ -527,54 +527,76 @@ function normalizeBoardAppearance(appearance) {
 }
 
 function normalizePickerSettings(settings) {
-  if (!settings || !Array.isArray(settings.groups)) {
+  if (!settings || (!Array.isArray(settings.classes) && !Array.isArray(settings.groups))) {
     throw new Error('挑人設定格式無效。');
   }
-  const groupIds = new Set();
-  const groups = settings.groups.slice(0, 20).map((group, groupIndex) => {
-    if (!group || typeof group.name !== 'string') {
-      throw new Error('挑人組別格式無效。');
+  const sourceClasses = Array.isArray(settings.classes)
+    ? settings.classes
+    : [{ id: 'class-1', name: '班級 1', groups: settings.groups }];
+  const entityIds = new Set();
+  let totalGroups = 0;
+  const classes = sourceClasses.slice(0, 20).map((pickerClass, classIndex) => {
+    if (!pickerClass || typeof pickerClass.name !== 'string') {
+      throw new Error('挑人班級格式無效。');
     }
-    const id = typeof group.id === 'string' && group.id ? group.id : `group-${groupIndex + 1}`;
-    if (groupIds.has(id)) throw new Error('挑人組別編號重複。');
-    groupIds.add(id);
-    const memberIds = new Set();
-    const members = (Array.isArray(group.members) ? group.members : []).slice(0, 100).map((member, memberIndex) => {
-      if (!member || typeof member.name !== 'string') {
-        throw new Error('挑人成員格式無效。');
+    const classId = typeof pickerClass.id === 'string' && pickerClass.id ? pickerClass.id : `class-${classIndex + 1}`;
+    if (entityIds.has(classId)) throw new Error('挑人班級或組別編號重複。');
+    entityIds.add(classId);
+    const groups = (Array.isArray(pickerClass.groups) ? pickerClass.groups : []).slice(0, 20 - totalGroups).map((group, groupIndex) => {
+      if (!group || typeof group.name !== 'string') {
+        throw new Error('挑人組別格式無效。');
       }
-      const memberId = typeof member.id === 'string' && member.id ? member.id : `${id}-member-${memberIndex + 1}`;
-      if (memberIds.has(memberId)) throw new Error('挑人成員編號重複。');
-      memberIds.add(memberId);
-      const image = typeof member.image === 'string' && /^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(member.image)
-        ? member.image
-        : '';
+      const id = typeof group.id === 'string' && group.id ? group.id : `${classId}-group-${groupIndex + 1}`;
+      if (entityIds.has(id)) throw new Error('挑人組別編號重複。');
+      entityIds.add(id);
+      const memberIds = new Set();
+      const members = (Array.isArray(group.members) ? group.members : []).slice(0, 100).map((member, memberIndex) => {
+        if (!member || typeof member.name !== 'string') {
+          throw new Error('挑人成員格式無效。');
+        }
+        const memberId = typeof member.id === 'string' && member.id ? member.id : `${id}-member-${memberIndex + 1}`;
+        if (memberIds.has(memberId)) throw new Error('挑人成員編號重複。');
+        memberIds.add(memberId);
+        const image = typeof member.image === 'string' && /^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(member.image)
+          ? member.image
+          : '';
+        return {
+          id: memberId,
+          name: member.name.trim().slice(0, 40),
+          image
+        };
+      });
+      totalGroups += 1;
       return {
-        id: memberId,
-        name: member.name.trim().slice(0, 40),
-        image
+        id,
+        name: group.name.trim().slice(0, 40) || `第 ${groupIndex + 1} 組`,
+        members
       };
     });
     return {
-      id,
-      name: group.name.trim().slice(0, 40) || `第 ${groupIndex + 1} 組`,
-      members
+      id: classId,
+      name: pickerClass.name.trim().slice(0, 40) || `班級 ${classIndex + 1}`,
+      groups
     };
   });
-  return { version: 1, groups };
+  return { version: 1, classes };
 }
 
 function defaultPickerSettings() {
   return {
     version: 1,
-    groups: Array.from({ length: 6 }, (_, groupIndex) => ({
-      id: `group-${groupIndex + 1}`,
-      name: `第 ${groupIndex + 1} 組`,
-      members: Array.from({ length: 5 }, (_, memberIndex) => {
-        const number = groupIndex * 5 + memberIndex + 1;
-        return { id: `group-${groupIndex + 1}-member-${memberIndex + 1}`, name: String(number), image: '' };
-      })
-    }))
+    classes: [{
+      id: 'class-1',
+      name: '班級 1',
+      groups: Array.from({ length: 6 }, (_, groupIndex) => ({
+        id: `group-${groupIndex + 1}`,
+        name: `第 ${groupIndex + 1} 組`,
+        members: Array.from({ length: 5 }, (_, memberIndex) => {
+          const number = groupIndex * 5 + memberIndex + 1;
+          return { id: `group-${groupIndex + 1}-member-${memberIndex + 1}`, name: String(number), image: '' };
+        })
+      }))
+    }]
   };
 }
 
