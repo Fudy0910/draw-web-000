@@ -8276,6 +8276,8 @@
       let customAudioUrl = '';
       let customAudioDuration = 0;
       let audioContext = null;
+      let activePickAudioSource = null;
+      let pickAudioRequestId = 0;
       let activeNumberInput = null;
       let usedCandidates = new Set();
       let animationTimer = null;
@@ -8547,39 +8549,47 @@
         });
       }
 
-      function playAudioBuffer(buffer, durationSeconds) {
+      function playAudioBuffer(buffer, durationSeconds, onEnded) {
         if (!buffer) return;
         const context = ensureAudioContext();
         const source = context.createBufferSource();
         source.buffer = buffer;
         source.connect(context.destination);
+        source.onended = () => {
+          if (activePickAudioSource === source) activePickAudioSource = null;
+          if (onEnded) onEnded();
+        };
         source.start(0);
-        if (Number.isFinite(durationSeconds)) {
-          setTimeout(() => {
-            try {
-              source.stop();
-            } catch (error) {
-              if (error.name !== 'InvalidStateError') throw error;
-            }
-          }, durationSeconds * 1000);
-        }
+        if (Number.isFinite(durationSeconds)) source.stop(context.currentTime + durationSeconds);
+        return source;
       }
 
-      async function playPresetSound(durationSeconds) {
+      function stopPickSound() {
+        pickAudioRequestId += 1;
+        const source = activePickAudioSource;
+        activePickAudioSource = null;
+        if (source) source.stop();
+      }
+
+      async function playPresetSound(durationSeconds, requestId, onEnded) {
         const customSelected = pickerCustomSound.checked && customAudio;
         if (!pickerPresetSound.checked && !pickerCustomSound.checked) return;
         try {
           ensureAudioContext();
           if (customSelected) {
             if (!customAudioBuffer) customAudioBuffer = await loadAudioBuffer(customAudioUrl);
-            playAudioBuffer(customAudioBuffer, durationSeconds);
+            if (requestId !== pickAudioRequestId || !isPicking) return;
+            activePickAudioSource = playAudioBuffer(customAudioBuffer, durationSeconds, onEnded);
           } else {
             if (!presetAudioBuffer) presetAudioBuffer = await loadAudioBuffer(presetAudioUrl);
-            playAudioBuffer(presetAudioBuffer, durationSeconds);
+            if (requestId !== pickAudioRequestId || !isPicking) return;
+            activePickAudioSource = playAudioBuffer(presetAudioBuffer, durationSeconds, onEnded);
           }
         } catch (error) {
           console.error('無法播放挑人音效。', error);
-          pickerStatus.textContent = '無法播放挑人音效。';
+          if (requestId === pickAudioRequestId && isPicking) {
+            pickerStatus.textContent = '無法播放挑人音效。';
+          }
         }
       }
 
@@ -8600,6 +8610,7 @@
 
       function finishPick(values) {
         isPicking = false;
+        stopPickSound();
         clearInterval(animationTimer);
         animationTimer = null;
         pickerResult.classList.remove('pick-running');
@@ -8627,13 +8638,30 @@
         const audio = pickerCustomSound.checked && customAudio ? customAudio : null;
         const audioDuration = getPickDuration(audio);
         const duration = pickerQuick.checked ? 1300 : Math.max(2200, audioDuration * 1000);
+        const finishOnSoundEnd = pickerRepeat.checked && count === 1 &&
+          (pickerPresetSound.checked || (pickerCustomSound.checked && customAudio));
+        const pickDuration = finishOnSoundEnd ? 16000 : duration;
         const interval = pickerQuick.checked ? 55 : 90;
-        playPresetSound(pickerQuick.checked ? 1.3 : undefined);
+        const soundRequestId = ++pickAudioRequestId;
+        playPresetSound(
+          finishOnSoundEnd ? 16 : duration / 1000,
+          soundRequestId,
+          finishOnSoundEnd
+            ? () => {
+                if (isPicking && soundRequestId === pickAudioRequestId) {
+                  finishPick(shuffle(available).slice(0, count));
+                }
+              }
+            : undefined
+        );
         const startedAt = performance.now();
         animationTimer = setInterval(() => {
           const candidates = shuffle(available);
           renderResult(candidates.slice(0, count));
-          if (performance.now() - startedAt >= duration) {
+          if (
+            performance.now() - startedAt >= pickDuration &&
+            (!finishOnSoundEnd || !activePickAudioSource)
+          ) {
             finishPick(shuffle(available).slice(0, count));
           }
         }, interval);
