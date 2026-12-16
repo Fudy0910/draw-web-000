@@ -2042,9 +2042,8 @@
           alert(error.message || '關閉白板前無法準備儲存檔案。');
           return;
         }
-      } else {
-        resetWhiteboard();
       }
+      resetWhiteboard();
 
       if (window.whiteboardApp) {
         await window.whiteboardApp.hideToTray();
