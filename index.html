@@ -1550,7 +1550,7 @@
         </div>
         <div class="picker-separator"></div>
         <div class="picker-row">
-          <span>自訂範圍</span>
+          <label class="picker-check"><input id="pickerRangeSource" type="checkbox">自訂範圍</label>
           <div class="picker-range">
             <input id="pickerRangeStart" type="number" min="1" max="999" value="1" inputmode="numeric" aria-label="範圍起始">
             <span>−</span>
@@ -1558,7 +1558,7 @@
           </div>
         </div>
         <div class="picker-row">
-          <label for="pickerList">IRS 名單</label>
+          <label class="picker-check"><input id="pickerIrsSource" type="checkbox" checked>IRS 名單</label>
           <select id="pickerList">
             <option value="irs">IRS 名單</option>
             <option value="attendance">出席名單</option>
@@ -1824,6 +1824,8 @@
     const pickerCloseBtn = document.getElementById('pickerCloseBtn');
     const pickerRepeat = document.getElementById('pickerRepeat');
     const pickerQuick = document.getElementById('pickerQuick');
+    const pickerRangeSource = document.getElementById('pickerRangeSource');
+    const pickerIrsSource = document.getElementById('pickerIrsSource');
     const pickerCount = document.getElementById('pickerCount');
     const pickerRangeStart = document.getElementById('pickerRangeStart');
     const pickerRangeEnd = document.getElementById('pickerRangeEnd');
@@ -8327,6 +8329,30 @@
         else pickerList.value = 'irs';
       }
 
+      function syncSourceCheckboxes() {
+        const isRange = pickerList.value === 'range';
+        pickerRangeSource.checked = isRange;
+        pickerIrsSource.checked = !isRange;
+      }
+
+      function selectSource(source) {
+        const isRange = source === 'range';
+        pickerRangeSource.checked = isRange;
+        pickerIrsSource.checked = !isRange;
+        pickerList.value = isRange ? 'range' : 'irs';
+        usedCandidates.clear();
+        savePrefs();
+        updatePickerStatus();
+      }
+
+      function enforceExclusiveCheckbox(control, otherControl) {
+        if (control.checked) {
+          otherControl.checked = false;
+          return;
+        }
+        if (!otherControl.checked) control.checked = true;
+      }
+
       function applyPickerSettings(settings) {
         pickerSettings = settings && Array.isArray(settings.classes)
           ? settings
@@ -8336,6 +8362,7 @@
           pickerList.value = preferredList;
         }
         usedCandidates.clear();
+        syncSourceCheckboxes();
         updatePickerStatus();
       }
 
@@ -8626,6 +8653,7 @@
         const count = Number(pickerCount.value);
         pickerWidget.dataset.pickerCount = String(count);
         const available = getAvailableCandidates();
+        const animationCandidates = getCandidates();
         if (count > available.length) {
           pickerStatus.textContent = `可抽項目不足，目前只剩 ${available.length} 個。`;
           return;
@@ -8638,7 +8666,7 @@
         const audio = pickerCustomSound.checked && customAudio ? customAudio : null;
         const audioDuration = getPickDuration(audio);
         const duration = pickerQuick.checked ? 1300 : Math.max(2200, audioDuration * 1000);
-        const finishOnSoundEnd = !pickerQuick.checked && pickerRepeat.checked && count === 1 &&
+        const finishOnSoundEnd = !pickerQuick.checked && count === 1 &&
           (pickerPresetSound.checked || (pickerCustomSound.checked && customAudio));
         const pickDuration = finishOnSoundEnd ? 16000 : duration;
         const interval = pickerQuick.checked ? 55 : 90;
@@ -8656,7 +8684,7 @@
         );
         const startedAt = performance.now();
         animationTimer = setInterval(() => {
-          const candidates = shuffle(available);
+          const candidates = shuffle(animationCandidates);
           renderResult(candidates.slice(0, count));
           if (
             performance.now() - startedAt >= pickDuration &&
@@ -8755,13 +8783,26 @@
       });
       pickerList.addEventListener('change', () => {
         usedCandidates.clear();
+        syncSourceCheckboxes();
         savePrefs();
         updatePickerStatus();
+      });
+      [pickerRangeSource, pickerIrsSource].forEach(control => {
+        control.addEventListener('change', () => {
+          const isRange = control === pickerRangeSource;
+          const otherControl = isRange ? pickerIrsSource : pickerRangeSource;
+          if (control.checked) {
+            selectSource(isRange ? 'range' : 'irs');
+          } else {
+            enforceExclusiveCheckbox(control, otherControl);
+          }
+        });
       });
       [pickerRangeStart, pickerRangeEnd].forEach(input => {
         input.addEventListener('focus', () => openNumberPad(input));
         input.addEventListener('change', () => {
           clampRangeValue(input);
+          selectSource('range');
           usedCandidates.clear();
           savePrefs();
           updatePickerStatus();
@@ -8877,6 +8918,7 @@
       loadPrefs();
       pickerWidget.dataset.pickerCount = pickerCount.value;
       renderPickerListOptions();
+      syncSourceCheckboxes();
       updatePickerStatus();
     })();
     startSparkleAnimation();
