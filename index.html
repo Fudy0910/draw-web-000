@@ -8275,6 +8275,7 @@
       let resultAudioBuffer = null;
       let customAudio = null;
       let customAudioBuffer = null;
+      let customAudioStartOffset = 0;
       let customAudioUrl = '';
       let customAudioDuration = 0;
       let audioContext = null;
@@ -8576,7 +8577,32 @@
         });
       }
 
-      function playAudioBuffer(buffer, durationSeconds, onEnded) {
+      function findAudibleStartOffset(buffer) {
+        if (!buffer || buffer.numberOfChannels === 0) return 0;
+        const sampleRate = buffer.sampleRate;
+        const windowSize = Math.max(1, Math.floor(sampleRate * 0.01));
+        const threshold = 0.01;
+        const channelData = Array.from(
+          { length: buffer.numberOfChannels },
+          (_, channel) => buffer.getChannelData(channel)
+        );
+
+        for (let start = 0; start < buffer.length; start += windowSize) {
+          const end = Math.min(buffer.length, start + windowSize);
+          for (const samples of channelData) {
+            let sumSquares = 0;
+            for (let index = start; index < end; index += 1) {
+              sumSquares += samples[index] * samples[index];
+            }
+            if (Math.sqrt(sumSquares / (end - start)) >= threshold) {
+              return start / sampleRate;
+            }
+          }
+        }
+        return 0;
+      }
+
+      function playAudioBuffer(buffer, durationSeconds, onEnded, startOffset = 0) {
         if (!buffer) return;
         const context = ensureAudioContext();
         const source = context.createBufferSource();
@@ -8586,8 +8612,10 @@
           if (activePickAudioSource === source) activePickAudioSource = null;
           if (onEnded) onEnded();
         };
-        source.start(0);
-        if (Number.isFinite(durationSeconds)) source.stop(context.currentTime + durationSeconds);
+        source.start(0, startOffset);
+        if (Number.isFinite(durationSeconds)) {
+          source.stop(context.currentTime + durationSeconds);
+        }
         return source;
       }
 
@@ -8606,7 +8634,15 @@
           if (customSelected) {
             if (!customAudioBuffer) customAudioBuffer = await loadAudioBuffer(customAudioUrl);
             if (requestId !== pickAudioRequestId || !isPicking) return;
-            activePickAudioSource = playAudioBuffer(customAudioBuffer, durationSeconds, onEnded);
+            if (!customAudioStartOffset) {
+              customAudioStartOffset = findAudibleStartOffset(customAudioBuffer);
+            }
+            activePickAudioSource = playAudioBuffer(
+              customAudioBuffer,
+              durationSeconds,
+              onEnded,
+              customAudioStartOffset
+            );
           } else {
             if (!presetAudioBuffer) presetAudioBuffer = await loadAudioBuffer(presetAudioUrl);
             if (requestId !== pickAudioRequestId || !isPicking) return;
@@ -8768,6 +8804,7 @@
         customAudio = new Audio(customAudioUrl);
         customAudio.preload = 'auto';
         customAudioDuration = 0;
+        customAudioStartOffset = 0;
         customAudio.addEventListener('loadedmetadata', () => {
           customAudioDuration = Number.isFinite(customAudio.duration) ? customAudio.duration : 0;
         }, { once: true });
