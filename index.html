@@ -870,11 +870,20 @@
     .tk-key.wide { flex-grow: 1.6; }
     .tk-key.space { flex-grow: 5; }
     .tk-key.fn { background: #2f353a; font-size: 14px; }
+    .tk-key svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .tk-key.active { background: #007bff; border-color: #3395ff; }
     .tk-key:focus-visible, .tk-cand:focus-visible, .tk-cand-nav:focus-visible, .tk-close:focus-visible, .tk-reset:focus-visible { outline: 2px solid #ffc107; outline-offset: 2px; }
     .tk-variants { position: absolute; left: 50%; bottom: calc(100% + 8px); display: flex; gap: 6px; transform: translateX(-50%); padding: 8px; border: 1px solid #75818c; border-radius: 10px; background: #252b30; box-shadow: 0 8px 24px rgba(0,0,0,.45); z-index: 2; }
     .tk-variant { min-width: 44px; height: 44px; border: 1px solid #65717b; border-radius: 8px; background: #3a4146; color: #fff; font-size: 20px; cursor: pointer; }
     .tk-variant:active { background: #1674c4; }
+    .tk-input-methods { flex-direction: column; min-width: 150px; }
+    .tk-input-method { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 150px; padding: 0 12px; font-size: 15px; }
+    .tk-handwriting-panel { display: none; flex-direction: column; gap: 6px; padding: 6px; background: #2f353a; border: 1px solid #5c656e; border-radius: 8px; }
+    .tk-handwriting-canvas { width: 100%; height: 180px; background: #fff; border-radius: 6px; cursor: crosshair; touch-action: none; }
+    .tk-handwriting-candidates { display: flex; gap: 6px; min-height: 48px; overflow-x: auto; scrollbar-width: none; }
+    .tk-handwriting-candidates::-webkit-scrollbar { display: none; }
+    .tk-handwriting-candidate { flex: 0 0 auto; min-width: 48px; height: 48px; border: 1px solid #65717b; border-radius: 7px; background: #3a4146; color: #fff; font-size: 24px; cursor: pointer; }
+    .tk-handwriting-status { min-height: 18px; color: #cfd6dc; font-size: 12px; text-align: center; }
     @media (max-width: 600px) {
       #textTouchKeyboard { width: calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right)); padding-inline: 6px; }
       .tk-row { gap: 3px; }
@@ -2097,6 +2106,8 @@
       'Tw Cen MT', 'Vladimir Script', 'Webdings', 'Wingdings'
     ]));
     const TEXT_LINE_HEIGHT_RATIO = 1.3;
+    const TEXT_WRAP_BASE_FONT_SIZE = 32;
+    const TEXT_WRAP_BASE_CHARS = 25;
 
     let isDrawing = false;
     let activePointerId = null;
@@ -2426,6 +2437,68 @@
       });
     }
 
+    function getTextWrapCapacity(fontSize) {
+      return Math.max(1, Math.round(TEXT_WRAP_BASE_CHARS * TEXT_WRAP_BASE_FONT_SIZE / Math.max(1, fontSize)));
+    }
+
+    function wrapTextForFont(text, fontSize) {
+      const capacity = getTextWrapCapacity(fontSize);
+      return text.split('\n').map(line => {
+        const chars = Array.from(line);
+        const wrapped = [];
+        for (let i = 0; i < chars.length; i += capacity) {
+          wrapped.push(chars.slice(i, i + capacity).join(''));
+        }
+        return wrapped.join('\n');
+      }).join('\n');
+    }
+
+    function wrapTextForFontWithSelection(text, fontSize, selectionStart, selectionEnd) {
+      const capacity = getTextWrapCapacity(fontSize);
+      const chars = Array.from(text);
+      const startCodePoint = Array.from(text.slice(0, selectionStart)).length;
+      const endCodePoint = Array.from(text.slice(0, selectionEnd)).length;
+      const positionMap = [0];
+      let output = '';
+      let lineLength = 0;
+
+      chars.forEach((char, index) => {
+        positionMap[index] = output.length;
+        if (char === '\n') {
+          output += char;
+          lineLength = 0;
+        } else {
+          if (lineLength >= capacity) {
+            output += '\n';
+            positionMap[index] = output.length;
+            lineLength = 0;
+          }
+          output += char;
+          lineLength++;
+        }
+        positionMap[index + 1] = output.length;
+      });
+
+      return {
+        text: output,
+        selectionStart: positionMap[startCodePoint] ?? output.length,
+        selectionEnd: positionMap[endCodePoint] ?? output.length
+      };
+    }
+
+    function autoWrapInlineEditor() {
+      const wrapped = wrapTextForFontWithSelection(
+        inlineTextEditor.value,
+        textFontSize,
+        inlineTextEditor.selectionStart,
+        inlineTextEditor.selectionEnd
+      );
+      if (wrapped.text !== inlineTextEditor.value) {
+        inlineTextEditor.value = wrapped.text;
+        inlineTextEditor.setSelectionRange(wrapped.selectionStart, wrapped.selectionEnd);
+      }
+    }
+
     function updateInlineEditorGeometry() {
       if (!isEditingText) return;
       const fontSize = editingTextObj ? editingTextObj.fontSize : textFontSize;
@@ -2480,6 +2553,7 @@
         inlineTextEditor.value = '';
         editingTextStyle = { bold: false, italic: false, align: 'left', listStyle: 'none', isMath: false };
       }
+      autoWrapInlineEditor();
       inlineTextEditor.style.display = 'block';
       updateInlineEditorGeometry();
       updateTextFloatingBarVisibility();
@@ -2494,7 +2568,7 @@
     function commitInlineTextEditor(selectAfterCommit = false) {
       if (!isEditingText) return;
       resetZhuyinComposition();
-      const rawText = inlineTextEditor.value;
+      const rawText = wrapTextForFont(inlineTextEditor.value, textFontSize);
       const hasContent = rawText.trim().length > 0;
       if (editingTextObj) {
         if (hasContent) {
@@ -4621,13 +4695,13 @@
       });
     }
 
-    function resizeSelectedTexts(scaleX, scaleY, anchorX, anchorY, fontScale) {
+    function resizeSelectedTexts(scaleX, scaleY, anchorX, anchorY) {
       selectedTexts.forEach(t => {
         const origCenterX = t.origX + t.origW / 2;
         const origCenterY = t.origY + t.origH / 2;
         const centerX = anchorX + (origCenterX - anchorX) * scaleX;
         const centerY = anchorY + (origCenterY - anchorY) * scaleY;
-        t.fontSize = Math.min(800, Math.max(12, t.origFontSize * fontScale));
+        t.fontSize = t.origFontSize;
         measureTextObject(t);
         t.x = centerX - t.w / 2;
         t.y = centerY - t.h / 2;
@@ -5407,11 +5481,13 @@
       textFontSize = clamped;
       if (isEditingText) {
         if (editingTextObj) editingTextObj.fontSize = clamped;
+        autoWrapInlineEditor();
         updateInlineEditorGeometry();
       } else if (selectedTexts.length > 0) {
         recordUndoStep();
         selectedTexts.forEach(t => {
           t.fontSize = clamped;
+          t.text = wrapTextForFont(t.text || '', clamped);
           measureTextObject(t);
         });
         updateGroupBounds();
@@ -5535,9 +5611,12 @@
     textSizeIncBtn.addEventListener('click', e => { e.stopPropagation(); applyTextFontSizeChange(textFontSize + 4); });
     textConfirmBtn.addEventListener('click', e => { e.stopPropagation(); commitInlineTextEditor(false); });
 
-    const TOUCH_MODE_KEYS = ['mode:letters', 'mode:zhuyin', 'mode:symbols'];
+    const TOUCH_MODE_KEYS = ['mode:inputMethod'];
+    const TOUCH_LAYOUT_CYCLE = ['letters', 'zhuyin', 'symbols', 'handwriting'];
+    const TOUCH_EDIT_KEYS = ['copy', 'paste', 'cut', 'selectAll'];
     const TOUCH_KEYBOARD_LAYOUTS = {
       letters: [
+        TOUCH_EDIT_KEYS,
         '1234567890'.split(''),
         'qwertyuiop'.split(''),
         'asdfghjkl'.split(''),
@@ -5545,6 +5624,7 @@
         [...TOUCH_MODE_KEYS, ',', 'space', '.', 'left', 'right', 'enter']
       ],
       zhuyin: [
+        TOUCH_EDIT_KEYS,
         'ㄅㄉˇˋㄓˊ˙ㄚㄞㄢㄦ'.split(''),
         'ㄆㄊㄍㄐㄔㄗㄧㄛㄟㄣ'.split(''),
         'ㄇㄋㄎㄑㄕㄘㄨㄜㄠㄤ'.split(''),
@@ -5552,17 +5632,43 @@
         [...TOUCH_MODE_KEYS, 'space', 'left', 'right', 'backspace', 'enter']
       ],
       symbols: [
+        TOUCH_EDIT_KEYS,
         '1234567890'.split(''),
         '!@#$%^&*()'.split(''),
         ['-', '_', '=', '+', '[', ']', '{', '}', '\\', '|'],
         ['，', '。', '、', '？', '！', '：', '；', '「', '」', '…'],
         [...TOUCH_MODE_KEYS, '"', 'space', '\'', 'left', 'right', 'backspace', 'enter']
+      ],
+      handwriting: [
+        TOUCH_EDIT_KEYS,
+        ['handwritingUndo', 'handwritingClear', 'space', 'enter'],
+        [...TOUCH_MODE_KEYS, 'left', 'right', 'backspace']
       ]
     };
     const TOUCH_KEY_LABELS = {
       shift: '⇧', backspace: '⌫', enter: '↵', space: '空白', left: '◀', right: '▶',
-      'mode:letters': 'ABC', 'mode:zhuyin': '注音', 'mode:symbols': '符號'
+      'mode:inputMethod': '輸入法',
+      copy: '⧉', paste: '📋', cut: '✂', selectAll: '▣',
+      handwritingUndo: '復原', handwritingClear: '清除'
     };
+    const TOUCH_KEY_ARIA_LABELS = {
+      copy: '複製', paste: '貼上', cut: '剪下', selectAll: '全選',
+      'mode:inputMethod': '輸入法選單；長按檢視所有輸入法',
+      handwritingUndo: '復原手寫筆畫', handwritingClear: '清除手寫內容'
+    };
+    const TOUCH_KEY_ICONS = {
+      copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7V4.5A1.5 1.5 0 0 1 9.5 3h8A1.5 1.5 0 0 1 19 4.5v10a1.5 1.5 0 0 1-1.5 1.5H15"/><path d="M5.5 7h8A1.5 1.5 0 0 1 15 8.5v10a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 4 18.5v-10A1.5 1.5 0 0 1 5.5 7Z"/><path d="M7 11h5M7 14h5M7 17h3"/></svg>',
+      paste: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M9 4V3h6v1M9 8h6M9 12h6M9 16h4"/><path d="M4 8H3v9a3 3 0 0 0 3 3h3"/></svg>',
+      cut: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M8.5 15 20 3M15.5 15 4 3M10.5 13l3-3"/></svg>',
+      selectAll: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="17" rx="2"/><rect x="5" y="8" width="5" height="5"/><rect x="14" y="8" width="5" height="5"/><rect x="5" y="16" width="5" height="5"/><rect x="14" y="16" width="5" height="5"/><path d="m6.2 10.5 1.2 1.2 2-2.3M15.2 10.5l1.2 1.2 2-2.3M6.2 18.5l1.2 1.2 2-2.3M15.2 18.5l1.2 1.2 2-2.3"/></svg>',
+      'mode:inputMethod': '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>'
+    };
+    const TOUCH_INPUT_METHODS = [
+      { layout: 'letters', label: '英文' },
+      { layout: 'zhuyin', label: '注音' },
+      { layout: 'symbols', label: '符號' },
+      { layout: 'handwriting', label: '手寫' }
+    ];
     const TOUCH_KEY_VARIANTS = {
       '.': ['。', '…', '·'],
       ',': ['，', '、', '；'],
@@ -5626,7 +5732,349 @@
     zhuyinBar.append(zhuyinComp, zhuyinPrev, zhuyinList, zhuyinNext);
     const touchKeyRows = document.createElement('div');
     touchKeyRows.className = 'tk-rows';
-    textTouchKeyboard.append(zhuyinBar, zhuyinScrollRange, touchKeyRows);
+    const handwritingPanel = document.createElement('div');
+    handwritingPanel.className = 'tk-handwriting-panel';
+    handwritingPanel.setAttribute('role', 'group');
+    handwritingPanel.setAttribute('aria-label', '手寫輸入');
+    const handwritingCanvas = document.createElement('canvas');
+    handwritingCanvas.className = 'tk-handwriting-canvas';
+    handwritingCanvas.setAttribute('aria-label', '在此手寫文字');
+    const handwritingCandidates = document.createElement('div');
+    handwritingCandidates.className = 'tk-handwriting-candidates';
+    const handwritingStatus = document.createElement('div');
+    handwritingStatus.className = 'tk-handwriting-status';
+    handwritingStatus.textContent = '請在上方書寫文字';
+    handwritingPanel.append(handwritingCanvas, handwritingCandidates, handwritingStatus);
+    textTouchKeyboard.append(zhuyinBar, zhuyinScrollRange, touchKeyRows, handwritingPanel);
+
+    const HANDWRITING_FALLBACK_CANDIDATES = '的一是不了人我在有他這為之大來以個中上們到說國和地也子時道出而要於就下得可你年生自會那後能對着事其裡所去行過家十用發天如然作方成者多日都三小軍二無同麼經法最長當起只好看將還沒分大家也有成應問來點數但此間很後見該上水火木土山日月人口手心田目耳力女男正立文中大小學國民中文英數字白紅黃藍綠黑高低前後左右東西南北今天明天昨天早晚春夏秋冬風雨雪雲花草樹石金木水火土光電聲音色香味身體頭臉眼耳鼻口手足心情快樂幸福健康朋友親愛家學校工作生活城市鄉村車站機場公園商店醫院公司政府電話電腦網路訊息時間分鐘小時星期日期問題答案方法原因結果開始結束重要簡單複雜容易困難';
+    const HANDWRITING_MASK_SIZE = 48;
+    const HANDWRITING_TEMPLATE_FONTS = [
+      '42px "Microsoft JhengHei", "Noto Sans TC", "PingFang TC", sans-serif',
+      'bold 42px "Microsoft JhengHei", "Noto Sans TC", "PingFang TC", sans-serif',
+      '42px "KaiTi", "DFKai-SB", "STKaiti", "Microsoft JhengHei", sans-serif'
+    ];
+    const handwritingTemplateCache = new Map();
+    let handwritingStrokes = [];
+    let handwritingPointerId = null;
+    let handwritingRecognitionTimer = null;
+    let handwritingClearTimer = null;
+
+    function getHandwritingCandidateChars() {
+      const chars = new Set(Array.from(HANDWRITING_FALLBACK_CANDIDATES + 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'));
+      if (zhuyinDictionaryReady) {
+        zhuyinDict.forEach(entries => {
+          entries.forEach(entry => {
+            Array.from(entry.text).forEach(char => {
+              if (/[\u3400-\u9FFF]/u.test(char)) chars.add(char);
+            });
+          });
+        });
+      }
+      return Array.from(chars);
+    }
+
+    function getHandwritingPoint(e) {
+      const rect = handwritingCanvas.getBoundingClientRect();
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    }
+
+    function resizeHandwritingCanvas() {
+      const rect = handwritingCanvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const dpr = window.devicePixelRatio || 1;
+      handwritingCanvas.width = Math.round(rect.width * dpr);
+      handwritingCanvas.height = Math.round(rect.height * dpr);
+      const ctx = handwritingCanvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawHandwritingCanvas();
+    }
+
+    function drawHandwritingCanvas() {
+      const ctx = handwritingCanvas.getContext('2d');
+      const rect = handwritingCanvas.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      ctx.strokeStyle = '#111';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      handwritingStrokes.forEach(stroke => {
+        if (!stroke.length) return;
+        ctx.beginPath();
+        ctx.moveTo(stroke[0].x, stroke[0].y);
+        if (stroke.length === 1) {
+          ctx.lineTo(stroke[0].x + 0.1, stroke[0].y + 0.1);
+        } else {
+          stroke.slice(1).forEach(point => ctx.lineTo(point.x, point.y));
+        }
+        ctx.stroke();
+      });
+    }
+
+    function clearHandwriting() {
+      clearTimeout(handwritingRecognitionTimer);
+      clearTimeout(handwritingClearTimer);
+      handwritingRecognitionTimer = null;
+      handwritingClearTimer = null;
+      handwritingStrokes = [];
+      handwritingCandidates.textContent = '';
+      handwritingStatus.textContent = '請在上方書寫文字';
+      drawHandwritingCanvas();
+    }
+
+    function undoHandwriting() {
+      handwritingStrokes.pop();
+      drawHandwritingCanvas();
+      scheduleHandwritingRecognition();
+    }
+
+    function scheduleHandwritingAutoClear() {
+      clearTimeout(handwritingClearTimer);
+      handwritingClearTimer = setTimeout(clearHandwriting, 5000);
+    }
+
+    function createHandwritingMask() {
+      const maskCanvas = document.createElement('canvas');
+      maskCanvas.width = HANDWRITING_MASK_SIZE;
+      maskCanvas.height = HANDWRITING_MASK_SIZE;
+      const ctx = maskCanvas.getContext('2d');
+      const allPoints = handwritingStrokes.flat();
+      if (!allPoints.length) return new Uint8Array(HANDWRITING_MASK_SIZE * HANDWRITING_MASK_SIZE);
+      const minX = Math.min(...allPoints.map(point => point.x));
+      const maxX = Math.max(...allPoints.map(point => point.x));
+      const minY = Math.min(...allPoints.map(point => point.y));
+      const maxY = Math.max(...allPoints.map(point => point.y));
+      const width = Math.max(1, maxX - minX);
+      const height = Math.max(1, maxY - minY);
+      const scale = Math.min((HANDWRITING_MASK_SIZE - 8) / width, (HANDWRITING_MASK_SIZE - 8) / height);
+      const offsetX = (HANDWRITING_MASK_SIZE - width * scale) / 2 - minX * scale;
+      const offsetY = (HANDWRITING_MASK_SIZE - height * scale) / 2 - minY * scale;
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.setTransform(scale, 0, 0, scale, offsetX, offsetY);
+      handwritingStrokes.forEach(stroke => {
+        if (!stroke.length) return;
+        ctx.beginPath();
+        ctx.moveTo(stroke[0].x, stroke[0].y);
+        if (stroke.length === 1) ctx.lineTo(stroke[0].x + 0.1, stroke[0].y + 0.1);
+        else stroke.slice(1).forEach(point => ctx.lineTo(point.x, point.y));
+        ctx.stroke();
+      });
+      const data = ctx.getImageData(0, 0, HANDWRITING_MASK_SIZE, HANDWRITING_MASK_SIZE).data;
+      const mask = new Uint8Array(HANDWRITING_MASK_SIZE * HANDWRITING_MASK_SIZE);
+      for (let i = 0; i < mask.length; i++) mask[i] = data[i * 4 + 3] > 80 ? 1 : 0;
+      return mask;
+    }
+
+    function normalizeMaskCanvas(sourceCanvas) {
+      const sourceCtx = sourceCanvas.getContext('2d');
+      const data = sourceCtx.getImageData(0, 0, HANDWRITING_MASK_SIZE, HANDWRITING_MASK_SIZE).data;
+      let minX = HANDWRITING_MASK_SIZE;
+      let minY = HANDWRITING_MASK_SIZE;
+      let maxX = -1;
+      let maxY = -1;
+      for (let y = 0; y < HANDWRITING_MASK_SIZE; y++) {
+        for (let x = 0; x < HANDWRITING_MASK_SIZE; x++) {
+          if (data[(y * HANDWRITING_MASK_SIZE + x) * 4 + 3] > 80) {
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            maxX = Math.max(maxX, x);
+            maxY = Math.max(maxY, y);
+          }
+        }
+      }
+      if (maxX < minX) return new Uint8Array(HANDWRITING_MASK_SIZE * HANDWRITING_MASK_SIZE);
+      const width = maxX - minX + 1;
+      const height = maxY - minY + 1;
+      const scale = Math.min((HANDWRITING_MASK_SIZE - 8) / width, (HANDWRITING_MASK_SIZE - 8) / height);
+      const canvas = document.createElement('canvas');
+      canvas.width = HANDWRITING_MASK_SIZE;
+      canvas.height = HANDWRITING_MASK_SIZE;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(scale, 0, 0, scale, (HANDWRITING_MASK_SIZE - width * scale) / 2 - minX * scale, (HANDWRITING_MASK_SIZE - height * scale) / 2 - minY * scale);
+      ctx.drawImage(sourceCanvas, 0, 0);
+      const normalizedData = ctx.getImageData(0, 0, HANDWRITING_MASK_SIZE, HANDWRITING_MASK_SIZE).data;
+      const mask = new Uint8Array(HANDWRITING_MASK_SIZE * HANDWRITING_MASK_SIZE);
+      for (let i = 0; i < mask.length; i++) mask[i] = normalizedData[i * 4 + 3] > 80 ? 1 : 0;
+      return mask;
+    }
+
+    function getHandwritingTemplateMasks(char) {
+      if (handwritingTemplateCache.has(char)) return handwritingTemplateCache.get(char);
+      const masks = HANDWRITING_TEMPLATE_FONTS.map(font => {
+        const canvas = document.createElement('canvas');
+        canvas.width = HANDWRITING_MASK_SIZE;
+        canvas.height = HANDWRITING_MASK_SIZE;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#000';
+        ctx.font = font;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(char, HANDWRITING_MASK_SIZE / 2, HANDWRITING_MASK_SIZE / 2);
+        return normalizeMaskCanvas(canvas);
+      });
+      const entry = { masks, features: masks.map(getHandwritingMaskFeatures) };
+      handwritingTemplateCache.set(char, entry);
+      return entry;
+    }
+
+    function getHandwritingMaskFeatures(mask) {
+      const rows = new Array(HANDWRITING_MASK_SIZE).fill(0);
+      const cols = new Array(HANDWRITING_MASK_SIZE).fill(0);
+      let ink = 0;
+      let xSum = 0;
+      let ySum = 0;
+      for (let y = 0; y < HANDWRITING_MASK_SIZE; y++) {
+        for (let x = 0; x < HANDWRITING_MASK_SIZE; x++) {
+          if (!mask[y * HANDWRITING_MASK_SIZE + x]) continue;
+          ink++;
+          rows[y]++;
+          cols[x]++;
+          xSum += x;
+          ySum += y;
+        }
+      }
+      const normalize = values => {
+        const max = Math.max(...values, 1);
+        return values.map(value => value / max);
+      };
+      return {
+        ink,
+        centerX: ink ? xSum / ink : 0,
+        centerY: ink ? ySum / ink : 0,
+        rows: normalize(rows),
+        cols: normalize(cols)
+      };
+    }
+
+    function compareFeatureVectors(a, b) {
+      let rowDiff = 0;
+      let colDiff = 0;
+      for (let i = 0; i < HANDWRITING_MASK_SIZE; i++) {
+        rowDiff += Math.abs(a.rows[i] - b.rows[i]);
+        colDiff += Math.abs(a.cols[i] - b.cols[i]);
+      }
+      const centerDiff = Math.hypot(a.centerX - b.centerX, a.centerY - b.centerY) / HANDWRITING_MASK_SIZE;
+      return Math.max(0, 1 - (rowDiff + colDiff) / (HANDWRITING_MASK_SIZE * 4) - centerDiff * 0.35);
+    }
+
+    function compareHandwritingMasks(userMask, templateMask, userFeatures, templateFeatures) {
+      let bestScore = 0;
+      for (let offsetY = -2; offsetY <= 2; offsetY++) {
+        for (let offsetX = -2; offsetX <= 2; offsetX++) {
+          let intersection = 0;
+          let userInk = 0;
+          let templateInk = 0;
+          for (let y = 0; y < HANDWRITING_MASK_SIZE; y++) {
+            const templateY = y + offsetY;
+            if (templateY < 0 || templateY >= HANDWRITING_MASK_SIZE) continue;
+            for (let x = 0; x < HANDWRITING_MASK_SIZE; x++) {
+              const templateX = x + offsetX;
+              if (templateX < 0 || templateX >= HANDWRITING_MASK_SIZE) continue;
+              const index = y * HANDWRITING_MASK_SIZE + x;
+              const templateIndex = templateY * HANDWRITING_MASK_SIZE + templateX;
+              if (userMask[index]) userInk++;
+              if (templateMask[templateIndex]) templateInk++;
+              if (userMask[index] && templateMask[templateIndex]) intersection++;
+            }
+          }
+          if (!userInk || !templateInk) continue;
+          const precision = intersection / userInk;
+          const recall = intersection / templateInk;
+          const dice = 2 * intersection / (userInk + templateInk);
+          const iou = intersection / (userInk + templateInk - intersection);
+          const score = 0.45 * dice + 0.35 * iou + 0.2 * Math.sqrt(precision * recall);
+          bestScore = Math.max(bestScore, score);
+        }
+      }
+      const featureScore = compareFeatureVectors(userFeatures, templateFeatures);
+      return bestScore * 0.82 + featureScore * 0.18;
+    }
+
+    function renderHandwritingCandidates(chars) {
+      handwritingCandidates.textContent = '';
+      chars.forEach(char => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tk-handwriting-candidate';
+        btn.textContent = char;
+        btn.setAttribute('aria-label', `輸入 ${char}`);
+        btn.addEventListener('click', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          insertIntoInlineEditor(char);
+          clearHandwriting();
+        });
+        handwritingCandidates.appendChild(btn);
+      });
+    }
+
+    function recognizeHandwriting() {
+      if (!handwritingStrokes.length) {
+        handwritingStatus.textContent = '請在上方書寫文字';
+        return;
+      }
+      handwritingStatus.textContent = '辨識中…';
+      const userMask = createHandwritingMask();
+      const userFeatures = getHandwritingMaskFeatures(userMask);
+      const matches = getHandwritingCandidateChars().map(char => {
+        const template = getHandwritingTemplateMasks(char);
+        const score = Math.max(...template.masks.map((mask, index) =>
+          compareHandwritingMasks(userMask, mask, userFeatures, template.features[index])
+        ));
+        return { char, score };
+      }).sort((a, b) => b.score - a.score).slice(0, 12);
+      renderHandwritingCandidates(matches.map(match => match.char));
+      handwritingStatus.textContent = matches.length ? '選擇辨識結果' : '沒有辨識結果';
+    }
+
+    function scheduleHandwritingRecognition() {
+      clearTimeout(handwritingRecognitionTimer);
+      if (!handwritingStrokes.length) {
+        handwritingStatus.textContent = '請在上方書寫文字';
+        return;
+      }
+      handwritingStatus.textContent = '辨識中…';
+      handwritingRecognitionTimer = setTimeout(recognizeHandwriting, 180);
+    }
+
+    handwritingCanvas.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      handwritingPointerId = e.pointerId;
+      clearTimeout(handwritingClearTimer);
+      handwritingClearTimer = null;
+      handwritingCanvas.setPointerCapture(e.pointerId);
+      handwritingStrokes.push([getHandwritingPoint(e)]);
+      drawHandwritingCanvas();
+    });
+    handwritingCanvas.addEventListener('pointermove', e => {
+      if (handwritingPointerId !== e.pointerId) return;
+      e.preventDefault();
+      const stroke = handwritingStrokes[handwritingStrokes.length - 1];
+      const point = getHandwritingPoint(e);
+      const last = stroke[stroke.length - 1];
+      if (!last || Math.hypot(point.x - last.x, point.y - last.y) >= 1.5) {
+        stroke.push(point);
+        drawHandwritingCanvas();
+        scheduleHandwritingAutoClear();
+      }
+    });
+    handwritingCanvas.addEventListener('pointerup', e => {
+      if (handwritingPointerId !== e.pointerId) return;
+      handwritingPointerId = null;
+      scheduleHandwritingRecognition();
+      scheduleHandwritingAutoClear();
+    });
+    handwritingCanvas.addEventListener('pointercancel', e => {
+      if (handwritingPointerId === e.pointerId) {
+        handwritingPointerId = null;
+        scheduleHandwritingRecognition();
+        scheduleHandwritingAutoClear();
+      }
+    });
 
     function updateZhuyinScrollRange() {
       const max = Math.max(0, zhuyinList.scrollWidth - zhuyinList.clientWidth);
@@ -5875,16 +6323,67 @@
       el.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
-    function pressTouchKey(key) {
+    async function copyInlineEditorSelection() {
+      const el = inlineTextEditor;
+      const selectedText = el.value.slice(el.selectionStart, el.selectionEnd);
+      if (!selectedText) return false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(selectedText);
+          return true;
+        }
+      } catch (_) {}
+      try {
+        if (document.execCommand && document.execCommand('copy')) return true;
+      } catch (_) {}
+      alert('無法複製文字，請確認瀏覽器允許存取剪貼簿。');
+      return false;
+    }
+
+    async function pressTouchKey(key) {
       if (!isEditingText) return;
       const el = inlineTextEditor;
       el.focus();
       if (key.startsWith('mode:')) {
         closeTouchVariants();
-        touchKeyboardLayout = key.slice(5);
+        if (key === 'mode:inputMethod') {
+          const currentIndex = TOUCH_LAYOUT_CYCLE.indexOf(touchKeyboardLayout);
+          touchKeyboardLayout = TOUCH_LAYOUT_CYCLE[(currentIndex + 1) % TOUCH_LAYOUT_CYCLE.length];
+        } else {
+          touchKeyboardLayout = key.slice(5);
+        }
         touchKeyboardShift = false;
         resetZhuyinComposition();
         renderTouchKeyboard();
+        return;
+      }
+      if (key === 'copy' || key === 'cut') {
+        const copied = await copyInlineEditorSelection();
+        if (copied && key === 'cut' && el.selectionStart !== el.selectionEnd) {
+          el.setRangeText('', el.selectionStart, el.selectionEnd, 'end');
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        return;
+      }
+      if (key === 'paste') {
+        try {
+          if (!navigator.clipboard || !navigator.clipboard.readText) throw new Error('clipboard unavailable');
+          insertIntoInlineEditor(await navigator.clipboard.readText());
+        } catch (_) {
+          alert('無法貼上文字，請確認瀏覽器允許存取剪貼簿。');
+        }
+        return;
+      }
+      if (key === 'selectAll') {
+        el.setSelectionRange(0, el.value.length);
+        return;
+      }
+      if (key === 'handwritingUndo') {
+        undoHandwriting();
+        return;
+      }
+      if (key === 'handwritingClear') {
+        clearHandwriting();
         return;
       }
       if (touchKeyboardLayout === 'zhuyin' && handleZhuyinKey(key)) return;
@@ -5931,10 +6430,13 @@
           btn.type = 'button';
           btn.className = 'tk-key';
           btn.dataset.key = key;
-          btn.setAttribute('aria-label', TOUCH_KEY_LABELS[key] || (touchKeyboardShift ? key.toUpperCase() : key));
+          btn.setAttribute('aria-label', TOUCH_KEY_ARIA_LABELS[key] || TOUCH_KEY_LABELS[key] || (touchKeyboardShift ? key.toUpperCase() : key));
           if (key === 'shift') btn.setAttribute('aria-pressed', String(touchKeyboardShift));
           if (key.startsWith('mode:')) btn.setAttribute('aria-pressed', String(key === 'mode:' + touchKeyboardLayout));
-          if (TOUCH_KEY_LABELS[key]) {
+          if (TOUCH_KEY_ICONS[key]) {
+            btn.innerHTML = TOUCH_KEY_ICONS[key];
+            btn.classList.add('fn');
+          } else if (TOUCH_KEY_LABELS[key]) {
             btn.textContent = TOUCH_KEY_LABELS[key];
             if (key !== 'space') btn.classList.add('fn');
             if (key === 'space') btn.classList.add('space');
@@ -5948,6 +6450,8 @@
         });
         touchKeyRows.appendChild(row);
       });
+      handwritingPanel.style.display = touchKeyboardLayout === 'handwriting' ? 'flex' : 'none';
+      if (touchKeyboardLayout === 'handwriting') requestAnimationFrame(resizeHandwritingCanvas);
       renderZhuyinBar();
     }
 
@@ -6050,6 +6554,9 @@
     });
     window.addEventListener('resize', placeTouchKeyboard);
     window.addEventListener('resize', updateZhuyinScrollRange);
+    window.addEventListener('resize', () => {
+      if (touchKeyboardLayout === 'handwriting') resizeHandwritingCanvas();
+    });
 
     textTouchKeyboard.addEventListener('mousedown', e => {
       if (!e.target.closest('.tk-cand-scroll')) e.preventDefault();
@@ -6089,6 +6596,34 @@
         btn.addEventListener('click', e => {
           e.stopPropagation();
           pressTouchKey(variant);
+          closeTouchVariants();
+        });
+        touchVariantPopup.appendChild(btn);
+      });
+      textTouchKeyboard.appendChild(touchVariantPopup);
+      const keyboardRect = textTouchKeyboard.getBoundingClientRect();
+      const anchorRect = anchor.getBoundingClientRect();
+      const popupWidth = touchVariantPopup.offsetWidth;
+      touchVariantPopup.style.left = `${Math.min(Math.max(anchorRect.left - keyboardRect.left + anchorRect.width / 2, popupWidth / 2 + 8), textTouchKeyboard.clientWidth - popupWidth / 2 - 8)}px`;
+      if (navigator.vibrate) navigator.vibrate(12);
+    }
+
+    function showTouchInputMethods(anchor) {
+      closeTouchVariants();
+      touchVariantPopup = document.createElement('div');
+      touchVariantPopup.className = 'tk-variants tk-input-methods';
+      touchVariantPopup.setAttribute('role', 'group');
+      touchVariantPopup.setAttribute('aria-label', '輸入法選單');
+      TOUCH_INPUT_METHODS.forEach(method => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tk-variant tk-input-method';
+        btn.textContent = method.label;
+        btn.setAttribute('aria-label', `切換到${method.label}輸入法`);
+        btn.addEventListener('click', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          pressTouchKey(`mode:${method.layout}`);
           closeTouchVariants();
         });
         touchVariantPopup.appendChild(btn);
@@ -6156,6 +6691,12 @@
           touchKeyGesture.longPress = true;
           showTouchVariants(btn.dataset.key, btn);
         }, 500);
+      } else if (btn.dataset.key === 'mode:inputMethod') {
+        touchKeyRepeatTimer = setTimeout(() => {
+          if (!touchKeyGesture || touchKeyGesture.id !== e.pointerId) return;
+          touchKeyGesture.longPress = true;
+          showTouchInputMethods(btn);
+        }, 500);
       }
     });
 
@@ -6207,7 +6748,10 @@
     renderTouchKeyboard();
     updateTouchKeyboardState();
     loadZhuyinDictionary();
-    inlineTextEditor.addEventListener('input', updateInlineEditorGeometry);
+    inlineTextEditor.addEventListener('input', () => {
+      autoWrapInlineEditor();
+      updateInlineEditorGeometry();
+    });
     inlineTextEditor.addEventListener('pointerdown', e => e.stopPropagation());
     inlineTextEditor.addEventListener('keydown', e => {
       e.stopPropagation();
@@ -6732,7 +7276,7 @@
               pt.y = origTop + (origPt.y - origTop) * scaleY;
             });
           });
-          resizeSelectedTexts(scaleX, scaleY, origRight, origTop, avgScale);
+          resizeSelectedTexts(scaleX, scaleY, origRight, origTop);
           updateGroupBounds();
           pages[currentPageIndex].paths = paths; pages[currentPageIndex].images = images; pages[currentPageIndex].texts = texts;
           scheduleRedraw();
@@ -6761,7 +7305,7 @@
               pt.y = origPt.y;
             });
           });
-          resizeSelectedTexts(scaleX, 1, origLeft, 0, scaleX);
+          resizeSelectedTexts(scaleX, 1, origLeft, 0);
           updateGroupBounds();
           pages[currentPageIndex].paths = paths; pages[currentPageIndex].images = images; pages[currentPageIndex].texts = texts;
           scheduleRedraw();
@@ -6790,7 +7334,7 @@
               pt.y = origPt.y;
             });
           });
-          resizeSelectedTexts(scaleX, 1, origRight, 0, scaleX);
+          resizeSelectedTexts(scaleX, 1, origRight, 0);
           updateGroupBounds();
           pages[currentPageIndex].paths = paths; pages[currentPageIndex].images = images; pages[currentPageIndex].texts = texts;
           scheduleRedraw();
@@ -6819,7 +7363,7 @@
               pt.y = origTop + (origPt.y - origTop) * scaleY;
             });
           });
-          resizeSelectedTexts(1, scaleY, 0, origTop, scaleY);
+          resizeSelectedTexts(1, scaleY, 0, origTop);
           updateGroupBounds();
           pages[currentPageIndex].paths = paths; pages[currentPageIndex].images = images; pages[currentPageIndex].texts = texts;
           scheduleRedraw();
@@ -6848,7 +7392,7 @@
               pt.y = origBottom + (origPt.y - origBottom) * scaleY;
             });
           });
-          resizeSelectedTexts(1, scaleY, 0, origBottom, scaleY);
+          resizeSelectedTexts(1, scaleY, 0, origBottom);
           updateGroupBounds();
           pages[currentPageIndex].paths = paths; pages[currentPageIndex].images = images; pages[currentPageIndex].texts = texts;
           scheduleRedraw();
@@ -7244,6 +7788,14 @@
 
     canvas.addEventListener('pointerup', finishPointer);
     canvas.addEventListener('pointercancel', finishPointer);
+    canvas.addEventListener('dblclick', (e) => {
+      const hitText = hitTestTextObject(getPointerPos(e));
+      if (!hitText) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setTextTool();
+      openInlineTextEditor(hitText.x, hitText.y, hitText);
+    });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
 
     window.addEventListener('keyup', (e) => {
