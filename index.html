@@ -8638,7 +8638,7 @@
         const audio = pickerCustomSound.checked && customAudio ? customAudio : null;
         const audioDuration = getPickDuration(audio);
         const duration = pickerQuick.checked ? 1300 : Math.max(2200, audioDuration * 1000);
-        const finishOnSoundEnd = pickerRepeat.checked && count === 1 &&
+        const finishOnSoundEnd = !pickerQuick.checked && pickerRepeat.checked && count === 1 &&
           (pickerPresetSound.checked || (pickerCustomSound.checked && customAudio));
         const pickDuration = finishOnSoundEnd ? 16000 : duration;
         const interval = pickerQuick.checked ? 55 : 90;
