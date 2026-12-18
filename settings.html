@@ -186,7 +186,7 @@
       <p id="appearanceStatus" role="status" aria-live="polite"></p>
     </section>
     <section id="pickerPanel" hidden>
-      <p>設定班級、組別、成員名稱與照片。資料會立即同步到挑人面板。</p>
+      <p>設定班級、組別、成員名稱、號碼與照片。資料會立即同步到挑人面板。</p>
       <div class="picker-settings-card">
         <div class="picker-settings-toolbar">
           <select id="pickerClassSelect" aria-label="選擇班級"></select>
@@ -470,6 +470,19 @@
       return selectedPickerClass()?.groups.find(group => group.id === pickerGroupSelect.value);
     }
 
+    function nextMemberNumber(pickerClass) {
+      let nextNumber = 1;
+      pickerClass.groups.forEach(group => {
+        group.members.forEach(member => {
+          const number = Number(member.number);
+          if (Number.isSafeInteger(number) && number >= nextNumber) {
+            nextNumber = number + 1;
+          }
+        });
+      });
+      return String(nextNumber);
+    }
+
     function renderPickerSettings() {
       const selectedClassId = pickerClassSelect.value;
       pickerClassSelect.replaceChildren();
@@ -555,12 +568,22 @@
         const nameInput = document.createElement('input');
         nameInput.type = 'text';
         nameInput.maxLength = 40;
-        nameInput.value = member.name;
+        nameInput.value = member.name || '';
         nameInput.addEventListener('change', () => {
           member.name = nameInput.value.trim();
           savePickerSettings();
         });
-        fields.append(nameLabel, nameInput);
+        const numberLabel = document.createElement('label');
+        numberLabel.textContent = '成員號碼';
+        const numberInput = document.createElement('input');
+        numberInput.type = 'text';
+        numberInput.maxLength = 40;
+        numberInput.value = member.number || '';
+        numberInput.addEventListener('change', () => {
+          member.number = numberInput.value.trim();
+          savePickerSettings();
+        });
+        fields.append(nameLabel, nameInput, numberLabel, numberInput);
 
         const deleteButton = document.createElement('button');
         deleteButton.type = 'button';
@@ -647,11 +670,13 @@
       savePickerSettings();
     });
     pickerAddMemberBtn.addEventListener('click', () => {
+      const item = selectedPickerClass();
       const group = selectedPickerGroup();
-      if (!group) return;
+      if (!item || !group) return;
       group.members.push({
         id: `${group.id}-member-${Date.now()}`,
-        name: `成員 ${group.members.length + 1}`,
+        name: '',
+        number: nextMemberNumber(item),
         image: ''
       });
       savePickerSettings();

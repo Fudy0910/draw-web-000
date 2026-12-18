@@ -9024,17 +9024,29 @@
         const listChoice = pickerList.value;
 
         if (listChoice === 'irs' || listChoice === 'attendance') {
-          return getAllMembers().map(member => ({ id: member.id, name: member.name || '未命名', image: member.image }));
+          return getAllMembers().map(member => ({
+            id: member.id,
+            name: member.name || member.number || '未命名',
+            image: member.image
+          }));
         }
         const pickerClass = pickerSettings.classes.find(item => item.id === listChoice);
         if (pickerClass) {
           return pickerClass.groups.flatMap(group =>
-            group.members.map(member => ({ id: member.id, name: member.name || '未命名', image: member.image }))
+            group.members.map(member => ({
+              id: member.id,
+              name: member.name || member.number || '未命名',
+              image: member.image
+            }))
           );
         }
         const group = pickerSettings.classes.flatMap(item => item.groups).find(item => item.id === listChoice);
         if (group) {
-          return group.members.map(member => ({ id: member.id, name: member.name || '未命名', image: member.image }));
+          return group.members.map(member => ({
+            id: member.id,
+            name: member.name || member.number || '未命名',
+            image: member.image
+          }));
         }
         return Array.from({ length: rangeSize }, (_, index) => ({
           id: `range-${low + index}`,

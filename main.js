@@ -563,6 +563,7 @@ function normalizePickerSettings(settings) {
         return {
           id: memberId,
           name: member.name.trim().slice(0, 40),
+          number: typeof member.number === 'string' ? member.number.trim().slice(0, 40) : '',
           image
         };
       });
@@ -593,7 +594,12 @@ function defaultPickerSettings() {
         name: `第 ${groupIndex + 1} 組`,
         members: Array.from({ length: 5 }, (_, memberIndex) => {
           const number = groupIndex * 5 + memberIndex + 1;
-          return { id: `group-${groupIndex + 1}-member-${memberIndex + 1}`, name: String(number), image: '' };
+          return {
+            id: `group-${groupIndex + 1}-member-${memberIndex + 1}`,
+            name: String(number),
+            number: String(number),
+            image: ''
+          };
         })
       }))
     }]
