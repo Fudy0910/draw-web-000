@@ -5773,6 +5773,7 @@
 
     const HANDWRITING_FALLBACK_CANDIDATES = '的一是不了人我在有他這為之大來以個中上們到說國和地也子時道出而要於就下得可你年生自會那後能對着事其裡所去行過家十用發天如然作方成者多日都三小軍二無同麼經法最長當起只好看將還沒分大家也有成應問來點數但此間很後見該上水火木土山日月人口手心田目耳力女男正立文中大小學國民中文英數字白紅黃藍綠黑高低前後左右東西南北今天明天昨天早晚春夏秋冬風雨雪雲花草樹石金木水火土光電聲音色香味身體頭臉眼耳鼻口手足心情快樂幸福健康朋友親愛家學校工作生活城市鄉村車站機場公園商店醫院公司政府電話電腦網路訊息時間分鐘小時星期日期問題答案方法原因結果開始結束重要簡單複雜容易困難';
     const HANDWRITING_MASK_SIZE = 48;
+    const HANDWRITING_RECOGNITION_CHUNK_SIZE = 8;
     const HANDWRITING_TEMPLATE_FONTS = [
       '42px "Microsoft JhengHei", "Noto Sans TC", "PingFang TC", sans-serif',
       'bold 42px "Microsoft JhengHei", "Noto Sans TC", "PingFang TC", sans-serif',
@@ -5783,6 +5784,7 @@
     let handwritingPointerId = null;
     let handwritingRecognitionTimer = null;
     let handwritingClearTimer = null;
+    let handwritingRecognitionGeneration = 0;
 
     function getHandwritingCandidateChars() {
       const chars = new Set(Array.from(HANDWRITING_FALLBACK_CANDIDATES + 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'));
@@ -5836,6 +5838,7 @@
     }
 
     function clearHandwriting() {
+      handwritingRecognitionGeneration++;
       clearTimeout(handwritingRecognitionTimer);
       clearTimeout(handwritingClearTimer);
       handwritingRecognitionTimer = null;
@@ -6035,7 +6038,8 @@
       });
     }
 
-    function recognizeHandwriting() {
+    async function recognizeHandwriting() {
+      const generation = handwritingRecognitionGeneration;
       if (!handwritingStrokes.length) {
         handwritingStatus.textContent = '請在上方書寫文字';
         return;
@@ -6043,30 +6047,47 @@
       handwritingStatus.textContent = '辨識中…';
       const userMask = createHandwritingMask();
       const userFeatures = getHandwritingMaskFeatures(userMask);
-      const matches = getHandwritingCandidateChars().map(char => {
-        const template = getHandwritingTemplateMasks(char);
-        const score = Math.max(...template.masks.map((mask, index) =>
-          compareHandwritingMasks(userMask, mask, userFeatures, template.features[index])
-        ));
-        return { char, score };
-      }).sort((a, b) => b.score - a.score).slice(0, 12);
+      const candidateChars = getHandwritingCandidateChars();
+      const matches = [];
+      for (let start = 0; start < candidateChars.length; start += HANDWRITING_RECOGNITION_CHUNK_SIZE) {
+        if (generation !== handwritingRecognitionGeneration) return;
+        const chunk = candidateChars.slice(start, start + HANDWRITING_RECOGNITION_CHUNK_SIZE);
+        chunk.forEach(char => {
+          const template = getHandwritingTemplateMasks(char);
+          const score = Math.max(...template.masks.map((mask, index) =>
+            compareHandwritingMasks(userMask, mask, userFeatures, template.features[index])
+          ));
+          matches.push({ char, score });
+        });
+        matches.sort((a, b) => b.score - a.score);
+        if (matches.length > 12) matches.length = 12;
+        if (start + HANDWRITING_RECOGNITION_CHUNK_SIZE < candidateChars.length) {
+          await new Promise(resolve => setTimeout(resolve, 0));
+        }
+      }
+      if (generation !== handwritingRecognitionGeneration) return;
       renderHandwritingCandidates(matches.map(match => match.char));
       handwritingStatus.textContent = matches.length ? '選擇辨識結果' : '沒有辨識結果';
     }
 
     function scheduleHandwritingRecognition() {
+      handwritingRecognitionGeneration++;
       clearTimeout(handwritingRecognitionTimer);
       if (!handwritingStrokes.length) {
         handwritingStatus.textContent = '請在上方書寫文字';
         return;
       }
       handwritingStatus.textContent = '辨識中…';
-      handwritingRecognitionTimer = setTimeout(recognizeHandwriting, 180);
+      handwritingRecognitionTimer = setTimeout(() => {
+        handwritingRecognitionTimer = null;
+        recognizeHandwriting();
+      }, 180);
     }
 
     handwritingCanvas.addEventListener('pointerdown', e => {
       e.preventDefault();
       e.stopPropagation();
+      handwritingRecognitionGeneration++;
       handwritingPointerId = e.pointerId;
       clearTimeout(handwritingClearTimer);
       handwritingClearTimer = null;
