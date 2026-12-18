@@ -5773,7 +5773,10 @@
 
     const HANDWRITING_FALLBACK_CANDIDATES = '的一是不了人我在有他這為之大來以個中上們到說國和地也子時道出而要於就下得可你年生自會那後能對着事其裡所去行過家十用發天如然作方成者多日都三小軍二無同麼經法最長當起只好看將還沒分大家也有成應問來點數但此間很後見該上水火木土山日月人口手心田目耳力女男正立文中大小學國民中文英數字白紅黃藍綠黑高低前後左右東西南北今天明天昨天早晚春夏秋冬風雨雪雲花草樹石金木水火土光電聲音色香味身體頭臉眼耳鼻口手足心情快樂幸福健康朋友親愛家學校工作生活城市鄉村車站機場公園商店醫院公司政府電話電腦網路訊息時間分鐘小時星期日期問題答案方法原因結果開始結束重要簡單複雜容易困難';
     const HANDWRITING_MASK_SIZE = 48;
-    const HANDWRITING_RECOGNITION_CHUNK_SIZE = 8;
+    const HANDWRITING_RECOGNITION_CHUNK_SIZE = 12;
+    const HANDWRITING_RECOGNITION_COARSE_CHUNK_SIZE = 128;
+    const HANDWRITING_RECOGNITION_CANDIDATE_LIMIT = 2400;
+    const HANDWRITING_RECOGNITION_EXACT_LIMIT = 24;
     const HANDWRITING_TEMPLATE_FONTS = [
       '42px "Microsoft JhengHei", "Noto Sans TC", "PingFang TC", sans-serif',
       'bold 42px "Microsoft JhengHei", "Noto Sans TC", "PingFang TC", sans-serif',
@@ -5797,7 +5800,7 @@
           });
         });
       }
-      return Array.from(chars);
+      return Array.from(chars).slice(0, HANDWRITING_RECOGNITION_CANDIDATE_LIMIT);
     }
 
     function getHandwritingPoint(e) {
@@ -5988,11 +5991,15 @@
     }
 
     function compareHandwritingMasks(userMask, templateMask, userFeatures, templateFeatures) {
+      let userInk = 0;
+      for (let i = 0; i < userMask.length; i++) {
+        if (userMask[i]) userInk++;
+      }
+      if (!userInk) return 0;
       let bestScore = 0;
       for (let offsetY = -2; offsetY <= 2; offsetY++) {
         for (let offsetX = -2; offsetX <= 2; offsetX++) {
           let intersection = 0;
-          let userInk = 0;
           let templateInk = 0;
           for (let y = 0; y < HANDWRITING_MASK_SIZE; y++) {
             const templateY = y + offsetY;
@@ -6002,7 +6009,6 @@
               if (templateX < 0 || templateX >= HANDWRITING_MASK_SIZE) continue;
               const index = y * HANDWRITING_MASK_SIZE + x;
               const templateIndex = templateY * HANDWRITING_MASK_SIZE + templateX;
-              if (userMask[index]) userInk++;
               if (templateMask[templateIndex]) templateInk++;
               if (userMask[index] && templateMask[templateIndex]) intersection++;
             }
@@ -6044,30 +6050,61 @@
         handwritingStatus.textContent = '請在上方書寫文字';
         return;
       }
+      clearTimeout(handwritingClearTimer);
+      handwritingClearTimer = null;
       handwritingStatus.textContent = '辨識中…';
-      const userMask = createHandwritingMask();
-      const userFeatures = getHandwritingMaskFeatures(userMask);
-      const candidateChars = getHandwritingCandidateChars();
-      const matches = [];
-      for (let start = 0; start < candidateChars.length; start += HANDWRITING_RECOGNITION_CHUNK_SIZE) {
+      try {
+        const userMask = createHandwritingMask();
+        const userFeatures = getHandwritingMaskFeatures(userMask);
+        const candidateChars = getHandwritingCandidateChars();
+        const coarseMatches = [];
+        for (let start = 0; start < candidateChars.length; start += HANDWRITING_RECOGNITION_COARSE_CHUNK_SIZE) {
+          if (generation !== handwritingRecognitionGeneration) return;
+          const chunk = candidateChars.slice(start, start + HANDWRITING_RECOGNITION_COARSE_CHUNK_SIZE);
+          chunk.forEach(char => {
+            const template = getHandwritingTemplateMasks(char);
+            const score = Math.max(...template.features.map(feature =>
+              compareFeatureVectors(userFeatures, feature)
+            ));
+            coarseMatches.push({ char, score });
+          });
+          coarseMatches.sort((a, b) => b.score - a.score);
+          if (coarseMatches.length > HANDWRITING_RECOGNITION_EXACT_LIMIT) {
+            coarseMatches.length = HANDWRITING_RECOGNITION_EXACT_LIMIT;
+          }
+          if (start + HANDWRITING_RECOGNITION_COARSE_CHUNK_SIZE < candidateChars.length) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+          }
+        }
         if (generation !== handwritingRecognitionGeneration) return;
-        const chunk = candidateChars.slice(start, start + HANDWRITING_RECOGNITION_CHUNK_SIZE);
-        chunk.forEach(char => {
-          const template = getHandwritingTemplateMasks(char);
-          const score = Math.max(...template.masks.map((mask, index) =>
-            compareHandwritingMasks(userMask, mask, userFeatures, template.features[index])
-          ));
-          matches.push({ char, score });
-        });
-        matches.sort((a, b) => b.score - a.score);
-        if (matches.length > 12) matches.length = 12;
-        if (start + HANDWRITING_RECOGNITION_CHUNK_SIZE < candidateChars.length) {
-          await new Promise(resolve => setTimeout(resolve, 0));
+        const matches = [];
+        for (let start = 0; start < coarseMatches.length; start += HANDWRITING_RECOGNITION_CHUNK_SIZE) {
+          if (generation !== handwritingRecognitionGeneration) return;
+          const chunk = coarseMatches.slice(start, start + HANDWRITING_RECOGNITION_CHUNK_SIZE);
+          chunk.forEach(match => {
+            const template = getHandwritingTemplateMasks(match.char);
+            const score = Math.max(...template.masks.map((mask, index) =>
+              compareHandwritingMasks(userMask, mask, userFeatures, template.features[index])
+            ));
+            matches.push({ char: match.char, score });
+          });
+          matches.sort((a, b) => b.score - a.score);
+          if (matches.length > 12) matches.length = 12;
+          if (start + HANDWRITING_RECOGNITION_CHUNK_SIZE < coarseMatches.length) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+          }
+        }
+        if (generation !== handwritingRecognitionGeneration) return;
+        renderHandwritingCandidates(matches.map(match => match.char));
+        handwritingStatus.textContent = matches.length ? '選擇辨識結果' : '沒有辨識結果';
+      } catch (error) {
+        console.error('手寫辨識失敗。', error);
+        handwritingStatus.textContent = '辨識失敗，請再次書寫';
+      } finally {
+        if (generation === handwritingRecognitionGeneration && handwritingStrokes.length) {
+          scheduleHandwritingAutoClear();
         }
       }
-      if (generation !== handwritingRecognitionGeneration) return;
-      renderHandwritingCandidates(matches.map(match => match.char));
-      handwritingStatus.textContent = matches.length ? '選擇辨識結果' : '沒有辨識結果';
     }
 
     function scheduleHandwritingRecognition() {
