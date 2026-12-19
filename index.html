@@ -901,12 +901,23 @@
     .tk-variant:active { background: #1674c4; }
     .tk-input-methods { flex-direction: column; min-width: 150px; }
     .tk-input-method { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 150px; padding: 0 12px; font-size: 15px; }
-    .tk-handwriting-panel { display: none; flex-direction: column; gap: 6px; padding: 6px; background: #2f353a; border: 1px solid #5c656e; border-radius: 8px; }
-    .tk-handwriting-canvas { width: 100%; height: 180px; background: #fff; border-radius: 6px; cursor: crosshair; touch-action: none; }
-    .tk-handwriting-candidates { display: flex; gap: 6px; min-height: 48px; overflow-x: auto; scrollbar-width: none; }
+    .tk-handwriting-panel { display: none; flex-direction: column; gap: 8px; padding: 8px; background: #2f353a; border: 1px solid #5c656e; border-radius: 8px; }
+    .tk-handwriting-candidate-bar { display: flex; align-items: center; gap: 6px; min-height: 56px; padding: 4px 6px; background: #252b30; border-radius: 7px; }
+    .tk-handwriting-candidates { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; height: 56px; overflow-x: auto; scrollbar-width: none; }
     .tk-handwriting-candidates::-webkit-scrollbar { display: none; }
     .tk-handwriting-candidate { flex: 0 0 auto; min-width: 48px; height: 48px; border: 1px solid #65717b; border-radius: 7px; background: #3a4146; color: #fff; font-size: 24px; cursor: pointer; }
+    .tk-handwriting-candidate.primary { background: #0b5cad; border-color: #3395ff; }
+    .tk-handwriting-candidate.pinned { box-shadow: inset 0 -3px #ffc107; }
+    .tk-handwriting-canvas { width: 100%; height: 260px; background: #fff; border-radius: 6px; cursor: crosshair; touch-action: none; }
+    .tk-handwriting-mode { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
+    .tk-handwriting-mode-btn { height: 36px; min-width: 82px; border: 1px solid #65717b; border-radius: 7px; background: #3a4146; color: #fff; font-size: 13px; cursor: pointer; }
+    .tk-handwriting-mode-btn.active { background: #1674c4; border-color: #3395ff; }
+    .tk-handwriting-toolbar { display: flex; gap: 6px; justify-content: center; }
+    .tk-handwriting-tool { flex: 1 1 0; min-width: 0; height: 44px; border: 1px solid #65717b; border-radius: 7px; background: #3a4146; color: #fff; font-size: 13px; cursor: pointer; }
+    .tk-handwriting-tool.primary { background: #0b5cad; border-color: #3395ff; }
+    .tk-handwriting-tool:active { background: #5a646c; }
     .tk-handwriting-status { min-height: 18px; color: #cfd6dc; font-size: 12px; text-align: center; }
+    .tk-handwriting-hint { min-height: 18px; color: #9da7af; font-size: 11px; text-align: center; }
     @media (max-width: 600px) {
       #textTouchKeyboard { width: calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right)); padding-inline: 6px; }
       .tk-row { gap: 3px; }
@@ -916,6 +927,8 @@
       .tk-candbar { gap: 3px; padding-left: 6px; }
       .tk-comp { min-width: 58px; max-width: 82px; font-size: 14px; }
       .tk-cand-nav { width: 40px; }
+      .tk-handwriting-canvas { height: 220px; }
+      .tk-handwriting-tool { font-size: 12px; }
     }
     @media (prefers-reduced-motion: reduce) {
       .tk-key { transition: none; }
@@ -5760,15 +5773,28 @@
     handwritingPanel.className = 'tk-handwriting-panel';
     handwritingPanel.setAttribute('role', 'group');
     handwritingPanel.setAttribute('aria-label', '手寫輸入');
+    const handwritingCandidateBar = document.createElement('div');
+    handwritingCandidateBar.className = 'tk-handwriting-candidate-bar';
+    handwritingCandidateBar.setAttribute('aria-label', '手寫候選字');
     const handwritingCanvas = document.createElement('canvas');
     handwritingCanvas.className = 'tk-handwriting-canvas';
     handwritingCanvas.setAttribute('aria-label', '在此手寫文字');
     const handwritingCandidates = document.createElement('div');
     handwritingCandidates.className = 'tk-handwriting-candidates';
+    const handwritingModeControl = document.createElement('div');
+    handwritingModeControl.className = 'tk-handwriting-mode';
+    handwritingModeControl.setAttribute('role', 'group');
+    handwritingModeControl.setAttribute('aria-label', '手寫模式');
+    const handwritingToolbar = document.createElement('div');
+    handwritingToolbar.className = 'tk-handwriting-toolbar';
     const handwritingStatus = document.createElement('div');
     handwritingStatus.className = 'tk-handwriting-status';
     handwritingStatus.textContent = '請在上方書寫文字';
-    handwritingPanel.append(handwritingCanvas, handwritingCandidates, handwritingStatus);
+    const handwritingHint = document.createElement('div');
+    handwritingHint.className = 'tk-handwriting-hint';
+    handwritingHint.textContent = '手勢：右→左刪除 · 左→右空白 · 向下換行';
+    handwritingCandidateBar.appendChild(handwritingCandidates);
+    handwritingPanel.append(handwritingCandidateBar, handwritingCanvas, handwritingModeControl, handwritingToolbar, handwritingStatus, handwritingHint);
     textTouchKeyboard.append(zhuyinBar, zhuyinScrollRange, touchKeyRows, handwritingPanel);
 
     const HANDWRITING_FALLBACK_CANDIDATES = '的一是不了人我在有他這為之大來以個中上們到說國和地也子時道出而要於就下得可你年生自會那後能對着事其裡所去行過家十用發天如然作方成者多日都三小軍二無同麼經法最長當起只好看將還沒分大家也有成應問來點數但此間很後見該上水火木土山日月人口手心田目耳力女男正立文中大小學國民中文英數字白紅黃藍綠黑高低前後左右東西南北今天明天昨天早晚春夏秋冬風雨雪雲花草樹石金木水火土光電聲音色香味身體頭臉眼耳鼻口手足心情快樂幸福健康朋友親愛家學校工作生活城市鄉村車站機場公園商店醫院公司政府電話電腦網路訊息時間分鐘小時星期日期問題答案方法原因結果開始結束重要簡單複雜容易困難';
@@ -5788,6 +5814,62 @@
     let handwritingRecognitionTimer = null;
     let handwritingClearTimer = null;
     let handwritingRecognitionGeneration = 0;
+    let handwritingMode = 'single';
+    try { handwritingMode = localStorage.getItem('textHandwritingMode') === 'continuous' ? 'continuous' : 'single'; } catch (_) {}
+
+    function setHandwritingMode(mode) {
+      handwritingMode = mode === 'continuous' ? 'continuous' : 'single';
+      try { localStorage.setItem('textHandwritingMode', handwritingMode); } catch (_) {}
+      handwritingModeControl.querySelectorAll('.tk-handwriting-mode-btn').forEach(btn => {
+        const active = btn.dataset.mode === handwritingMode;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+      handwritingStatus.textContent = handwritingMode === 'continuous'
+        ? '連續模式：選擇候選字後可繼續書寫'
+        : '單字模式：選擇候選字後會清除畫布';
+    }
+
+    ['single', 'continuous'].forEach(mode => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tk-handwriting-mode-btn';
+      btn.dataset.mode = mode;
+      btn.textContent = mode === 'single' ? '單字' : '連續';
+      btn.setAttribute('aria-label', mode === 'single' ? '單字手寫模式' : '連續手寫模式');
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        setHandwritingMode(mode);
+      });
+      handwritingModeControl.appendChild(btn);
+    });
+    setHandwritingMode(handwritingMode);
+
+    function createHandwritingTool(label, action, ariaLabel, primary = false) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tk-handwriting-tool';
+      if (primary) btn.classList.add('primary');
+      btn.textContent = label;
+      btn.setAttribute('aria-label', ariaLabel);
+      btn.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        action();
+      });
+      handwritingToolbar.appendChild(btn);
+    }
+
+    createHandwritingTool('復原', undoHandwriting, '復原上一筆');
+    createHandwritingTool('清除', clearHandwriting, '清除手寫內容');
+    createHandwritingTool('空白', () => insertIntoInlineEditor(' '), '插入空白');
+    createHandwritingTool('換行', () => insertIntoInlineEditor('\n'), '插入換行');
+    createHandwritingTool('切換鍵盤', () => {
+      touchKeyboardLayout = 'zhuyin';
+      touchKeyboardShift = false;
+      resetZhuyinComposition();
+      renderTouchKeyboard();
+    }, '切換到注音鍵盤', true);
 
     function getHandwritingCandidateChars() {
       const chars = new Set(Array.from(HANDWRITING_FALLBACK_CANDIDATES + 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'));
@@ -5823,6 +5905,17 @@
       const ctx = handwritingCanvas.getContext('2d');
       const rect = handwritingCanvas.getBoundingClientRect();
       ctx.clearRect(0, 0, rect.width, rect.height);
+      ctx.save();
+      ctx.strokeStyle = '#dfe6ec';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.moveTo(rect.width / 2, 0);
+      ctx.lineTo(rect.width / 2, rect.height);
+      ctx.moveTo(0, rect.height / 2);
+      ctx.lineTo(rect.width, rect.height / 2);
+      ctx.stroke();
+      ctx.restore();
       ctx.strokeStyle = '#111';
       ctx.lineWidth = 5;
       ctx.lineCap = 'round';
@@ -5840,7 +5933,7 @@
       });
     }
 
-    function clearHandwriting() {
+    function clearHandwriting(statusText = '請在上方書寫文字') {
       handwritingRecognitionGeneration++;
       clearTimeout(handwritingRecognitionTimer);
       clearTimeout(handwritingClearTimer);
@@ -5848,7 +5941,7 @@
       handwritingClearTimer = null;
       handwritingStrokes = [];
       handwritingCandidates.textContent = '';
-      handwritingStatus.textContent = '請在上方書寫文字';
+      handwritingStatus.textContent = statusText;
       drawHandwritingCanvas();
     }
 
@@ -6028,17 +6121,42 @@
 
     function renderHandwritingCandidates(chars) {
       handwritingCandidates.textContent = '';
-      chars.forEach(char => {
+      chars.forEach((char, index) => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'tk-handwriting-candidate';
+        if (index === 0) btn.classList.add('primary');
         btn.textContent = char;
         btn.setAttribute('aria-label', `輸入 ${char}`);
+        let candidateLongPressTimer = null;
+        let candidateLongPressed = false;
+        btn.addEventListener('pointerdown', e => {
+          candidateLongPressed = false;
+          candidateLongPressTimer = setTimeout(() => {
+            candidateLongPressed = true;
+            btn.classList.add('pinned');
+            handwritingStatus.textContent = `已鎖定候選字 ${char}，點擊可輸入`;
+            if (navigator.vibrate) navigator.vibrate(12);
+          }, 500);
+          btn.setPointerCapture(e.pointerId);
+        });
+        btn.addEventListener('pointerup', () => {
+          clearTimeout(candidateLongPressTimer);
+        });
+        btn.addEventListener('pointercancel', () => {
+          clearTimeout(candidateLongPressTimer);
+        });
         btn.addEventListener('click', e => {
           e.preventDefault();
           e.stopPropagation();
+          if (candidateLongPressed) {
+            candidateLongPressed = false;
+            return;
+          }
           insertIntoInlineEditor(char);
-          clearHandwriting();
+          clearHandwriting(handwritingMode === 'continuous'
+            ? '連續模式：可繼續書寫下一字'
+            : '請在上方書寫文字');
         });
         handwritingCandidates.appendChild(btn);
       });
@@ -6121,6 +6239,30 @@
       }, 180);
     }
 
+    function getHandwritingGestureAction(stroke) {
+      if (!stroke || stroke.length < 2) return null;
+      const start = stroke[0];
+      const end = stroke[stroke.length - 1];
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+      const rect = handwritingCanvas.getBoundingClientRect();
+      const horizontalThreshold = Math.max(96, rect.width * 0.38);
+      const verticalThreshold = Math.max(72, rect.height * 0.38);
+      if (dx < -horizontalThreshold &&
+          start.x > rect.width * 0.68 &&
+          end.x < rect.width * 0.32 &&
+          Math.abs(dx) > Math.abs(dy) * 2.5) return 'delete';
+      if (dx > horizontalThreshold &&
+          start.x < rect.width * 0.32 &&
+          end.x > rect.width * 0.68 &&
+          Math.abs(dx) > Math.abs(dy) * 2.5) return 'space';
+      if (dy > verticalThreshold &&
+          start.y < rect.height * 0.32 &&
+          end.y > rect.height * 0.68 &&
+          Math.abs(dy) > Math.abs(dx) * 2.5) return 'enter';
+      return null;
+    }
+
     handwritingCanvas.addEventListener('pointerdown', e => {
       e.preventDefault();
       e.stopPropagation();
@@ -6147,6 +6289,22 @@
     handwritingCanvas.addEventListener('pointerup', e => {
       if (handwritingPointerId !== e.pointerId) return;
       handwritingPointerId = null;
+      const stroke = handwritingStrokes[handwritingStrokes.length - 1];
+      const gesture = getHandwritingGestureAction(stroke);
+      if (gesture) {
+        if (gesture === 'delete') {
+          deleteTouchCharacter();
+          clearHandwriting('已刪除上一個字');
+        } else if (gesture === 'space') {
+          insertIntoInlineEditor(' ');
+          clearHandwriting('已插入空白');
+        } else {
+          insertIntoInlineEditor('\n');
+          clearHandwriting('已換行');
+        }
+        if (navigator.vibrate) navigator.vibrate(10);
+        return;
+      }
       scheduleHandwritingRecognition();
       scheduleHandwritingAutoClear();
     });
@@ -6532,6 +6690,7 @@
         });
         touchKeyRows.appendChild(row);
       });
+      touchKeyRows.style.display = touchKeyboardLayout === 'handwriting' ? 'none' : 'flex';
       handwritingPanel.style.display = touchKeyboardLayout === 'handwriting' ? 'flex' : 'none';
       if (touchKeyboardLayout === 'handwriting') requestAnimationFrame(resizeHandwritingCanvas);
       renderZhuyinBar();
