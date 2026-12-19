@@ -1605,11 +1605,7 @@
         </div>
         <div class="picker-row">
           <label class="picker-check"><input id="pickerIrsSource" type="checkbox" checked>IRS 名單</label>
-          <select id="pickerList">
-            <option value="irs" hidden>IRS 名單</option>
-            <option value="attendance" hidden>出席名單</option>
-            <option value="range" hidden>自訂範圍</option>
-          </select>
+          <select id="pickerList"></select>
         </div>
         <div class="picker-separator"></div>
         <label class="picker-check"><input id="pickerPresetSound" type="checkbox" checked>預設音效</label>
@@ -9083,6 +9079,7 @@
       let suppressShortcutClick = false;
       let pickerSettings = { version: 1, classes: [] };
       let preferredList = '';
+      let pickerListSource = 'irs';
 
       function getAllMembers() {
         return pickerSettings.classes.flatMap(pickerClass =>
@@ -9107,9 +9104,6 @@
           }))
         );
         const options = [
-          { value: 'irs', label: `IRS 名單 (${getAllMembers().length}/${getAllMembers().length})`, hidden: true },
-          { value: 'attendance', label: `出席名單 (${getAllMembers().length}/${getAllMembers().length})`, hidden: true },
-          { value: 'range', label: '自訂範圍', hidden: true },
           ...classOptions,
           ...groupOptions
         ];
@@ -9117,24 +9111,24 @@
           const option = document.createElement('option');
           option.value = optionData.value;
           option.textContent = optionData.label;
-          option.hidden = optionData.hidden === true;
           pickerList.appendChild(option);
         });
         if (options.some(option => option.value === selectedValue)) pickerList.value = selectedValue;
-        else pickerList.value = 'irs';
+        else if (options.some(option => option.value === preferredList)) pickerList.value = preferredList;
+        else if (options.length > 0) pickerList.value = options[0].value;
       }
 
       function syncSourceCheckboxes() {
-        const isRange = pickerList.value === 'range';
+        const isRange = pickerListSource === 'range';
         pickerRangeSource.checked = isRange;
         pickerIrsSource.checked = !isRange;
       }
 
       function selectSource(source) {
         const isRange = source === 'range';
+        pickerListSource = source;
         pickerRangeSource.checked = isRange;
         pickerIrsSource.checked = !isRange;
-        pickerList.value = isRange ? 'range' : 'irs';
         usedCandidates.clear();
         savePrefs();
         updatePickerStatus();
@@ -9169,7 +9163,7 @@
             count: pickerCount.value,
             rangeStart: pickerRangeStart.value,
             rangeEnd: pickerRangeEnd.value,
-            list: pickerList.value,
+            list: pickerListSource,
             presetSound: pickerPresetSound.checked,
             customSound: pickerCustomSound.checked,
             position: {
@@ -9195,7 +9189,7 @@
           if (Number.isFinite(Number(saved.rangeStart))) pickerRangeStart.value = saved.rangeStart;
           if (Number.isFinite(Number(saved.rangeEnd))) pickerRangeEnd.value = saved.rangeEnd;
           preferredList = typeof saved.list === 'string' ? saved.list : '';
-          if (Array.from(pickerList.options).some(option => option.value === saved.list)) pickerList.value = saved.list;
+          pickerListSource = preferredList || 'irs';
           if (typeof saved.presetSound === 'boolean') pickerPresetSound.checked = saved.presetSound;
           if (typeof saved.customSound === 'boolean' && saved.customSound) {
             pickerCustomSound.checked = false;
@@ -9263,7 +9257,7 @@
         const low = Math.min(start, end);
         const high = Math.max(start, end);
         const rangeSize = high - low + 1;
-        const listChoice = pickerList.value;
+        const listChoice = pickerListSource;
 
         if (listChoice === 'irs' || listChoice === 'attendance') {
           return getAllMembers().map(member => ({
@@ -9555,10 +9549,10 @@
       function openNumberPad(input) {
         activeNumberInput = input;
         pickerNumberInput.value = input.value;
-        const rect = input.getBoundingClientRect();
+        const rect = pickerWidget.getBoundingClientRect();
         pickerNumberPad.hidden = false;
-        pickerNumberPad.style.left = `${Math.min(window.innerWidth - 260, Math.max(8, rect.left - 70))}px`;
-        pickerNumberPad.style.top = `${Math.min(window.innerHeight - 330, Math.max(8, rect.bottom + 8))}px`;
+        pickerNumberPad.style.left = `${rect.left}px`;
+        pickerNumberPad.style.top = `${rect.top}px`;
         pickerNumberInput.focus();
         pickerNumberInput.select();
       }
@@ -9581,7 +9575,18 @@
       function updatePickerStatus() {
         const count = Number(pickerCount.value);
         const candidates = getCandidates();
-        const source = pickerList.options[pickerList.selectedIndex].text;
+        let source = '';
+        if (pickerListSource === 'irs') {
+          source = `IRS 名單 (${getAllMembers().length}/${getAllMembers().length})`;
+        } else if (pickerListSource === 'attendance') {
+          source = `出席名單 (${getAllMembers().length}/${getAllMembers().length})`;
+        } else if (pickerListSource === 'range') {
+          source = '自訂範圍';
+        } else {
+          const selectedOption = Array.from(pickerList.options)
+            .find(option => option.value === pickerListSource);
+          source = selectedOption ? selectedOption.text : '';
+        }
         pickerStatus.textContent = count === 1
           ? `${source}，可抽 ${candidates.length} 個項目。`
           : `${source}，一次抽 ${count} 個。`;
@@ -9640,6 +9645,7 @@
         updatePickerStatus();
       });
       pickerList.addEventListener('change', () => {
+        pickerListSource = pickerList.value;
         usedCandidates.clear();
         syncSourceCheckboxes();
         savePrefs();
