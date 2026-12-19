@@ -213,6 +213,141 @@ let presentationRequestId = 0;
 let presentationActive = false;
 let presentationPollBusy = false;
 const presentationPending = new Map();
+let touchKeyboardHelper = null;
+let touchKeyboardHelperBuffer = '';
+let touchKeyboardRequestId = 0;
+const touchKeyboardPending = new Map();
+
+const TOUCH_KEYBOARD_HELPER_SCRIPT = String.raw`
+$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class TouchKeyboardHelper {
+  [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+  public static extern IntPtr FindWindowW(string className, string windowName);
+  [DllImport("user32.dll")]
+  public static extern bool IsWindowVisible(IntPtr hWnd);
+  [DllImport("user32.dll")]
+  public static extern bool SetWindowPos(IntPtr hWnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
+  [ComImport, Guid("37C994E7-432B-4834-A2F7-DCE1F13B834B")]
+  [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  public interface ITipInvocation {
+    void Toggle(IntPtr hwnd);
+  }
+  [ComImport, Guid("4CE576FA-83DC-4F88-951C-9D0782B4E376")]
+  public class UIHostNoLaunch {}
+  public static void Toggle(IntPtr hwnd) {
+    ((ITipInvocation)new UIHostNoLaunch()).Toggle(hwnd);
+  }
+}
+'@
+[Console]::Out.WriteLine('READY')
+[Console]::Out.Flush()
+while ($true) {
+  $line = [Console]::In.ReadLine()
+  if ($line -eq $null) { break }
+  $parts = $line.Split(' ')
+  $id = $parts[0]
+  $result = '0'
+  try {
+    $handle = [TouchKeyboardHelper]::FindWindowW('IPTip_Main_Window', $null)
+    if ($handle -ne [IntPtr]::Zero -and [TouchKeyboardHelper]::IsWindowVisible($handle)) {
+      [TouchKeyboardHelper]::SetWindowPos($handle, [IntPtr]::new(-1), 0, 0, 0, 0, 0x53) | Out-Null
+    } else {
+      [TouchKeyboardHelper]::Toggle([IntPtr]::new([Int64]$parts[1]))
+    }
+    $result = '1'
+  } catch {
+    $tabTip = Join-Path $env:CommonProgramFiles 'microsoft shared\ink\TabTip.exe'
+    if (Test-Path -LiteralPath $tabTip) {
+      Start-Process -FilePath $tabTip
+      $result = '1'
+    }
+  }
+  [Console]::Out.WriteLine($id + '|' + $result)
+  [Console]::Out.Flush()
+}
+`;
+
+function stopTouchKeyboardHelper() {
+  const child = touchKeyboardHelper;
+  touchKeyboardHelper = null;
+  touchKeyboardHelperBuffer = '';
+  if (child) child.kill();
+  touchKeyboardPending.forEach(resolve => resolve(false));
+  touchKeyboardPending.clear();
+}
+
+function ensureTouchKeyboardHelper() {
+  if (touchKeyboardHelper) return touchKeyboardHelper;
+  const encoded = Buffer.from(TOUCH_KEYBOARD_HELPER_SCRIPT, 'utf16le').toString('base64');
+  const child = spawn('powershell.exe', [
+    '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded
+  ], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+  child.stdout.setEncoding('utf8');
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', chunk => console.error('Windows 觸控式鍵盤程序錯誤。', chunk.trim()));
+  child.stdout.on('data', chunk => {
+    touchKeyboardHelperBuffer += chunk;
+    const lines = touchKeyboardHelperBuffer.split(/\r?\n/);
+    touchKeyboardHelperBuffer = lines.pop();
+    lines.forEach(line => {
+      if (line === 'READY') return;
+      const [id, result] = line.split('|');
+      const resolve = touchKeyboardPending.get(Number(id));
+      if (resolve) {
+        touchKeyboardPending.delete(Number(id));
+        resolve(result === '1');
+      }
+    });
+  });
+  child.stdin.on('error', error => {
+    console.error('觸控鍵盤程序無法接收指令。', error);
+    if (touchKeyboardHelper === child) stopTouchKeyboardHelper();
+  });
+  child.on('error', error => {
+    console.error('無法啟動 Windows 觸控式鍵盤程序。', error);
+    if (touchKeyboardHelper === child) stopTouchKeyboardHelper();
+  });
+  child.on('exit', code => {
+    if (touchKeyboardHelper === child) {
+      if (code !== 0) console.error(`Windows 觸控式鍵盤程序已結束（${code}）。`);
+      stopTouchKeyboardHelper();
+    }
+  });
+  touchKeyboardHelper = child;
+  return child;
+}
+
+function runTouchKeyboardHelper(windowHandle) {
+  return new Promise(resolve => {
+    try {
+      const child = ensureTouchKeyboardHelper();
+      const id = ++touchKeyboardRequestId;
+      const timer = setTimeout(() => {
+        if (touchKeyboardPending.delete(id)) {
+          console.error('呼叫 Windows 觸控式鍵盤逾時。');
+          resolve(false);
+        }
+      }, 5000);
+      touchKeyboardPending.set(id, result => {
+        clearTimeout(timer);
+        resolve(result);
+      });
+      child.stdin.write(`${id} ${windowHandle}\n`, error => {
+        if (error && touchKeyboardPending.delete(id)) {
+          clearTimeout(timer);
+          console.error('無法傳送觸控鍵盤指令。', error);
+          resolve(false);
+        }
+      });
+    } catch (error) {
+      console.error('觸控鍵盤程序無法使用。', error);
+      resolve(false);
+    }
+  });
+}
 
 function stopPresentationHelper() {
   const child = presentationHelper;
@@ -326,64 +461,9 @@ ipcMain.handle('app:show-touch-keyboard', async event => {
   const windowHandle = nativeHandle.length === 8
     ? nativeHandle.readBigUInt64LE().toString()
     : String(nativeHandle.readUInt32LE());
-
-  const script = `
-Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public static class TouchKeyboardPosition {
-  [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-  public static extern IntPtr FindWindowW(string className, string windowName);
-  [DllImport("user32.dll")]
-  public static extern bool IsWindowVisible(IntPtr hWnd);
-  [DllImport("user32.dll")]
-  public static extern bool SetWindowPos(IntPtr hWnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
-  [ComImport, Guid("37C994E7-432B-4834-A2F7-DCE1F13B834B")]
-  [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-  public interface ITipInvocation {
-    void Toggle(IntPtr hwnd);
-  }
-  [ComImport, Guid("4CE576FA-83DC-4F88-951C-9D0782B4E376")]
-  public class UIHostNoLaunch {}
-  public static void Toggle(IntPtr hwnd) {
-    ((ITipInvocation)new UIHostNoLaunch()).Toggle(hwnd);
-  }
-}
-'@
-try {
-  $handle = [TouchKeyboardPosition]::FindWindowW('IPTip_Main_Window', $null)
-  if ($handle -ne [IntPtr]::Zero -and [TouchKeyboardPosition]::IsWindowVisible($handle)) {
-    [TouchKeyboardPosition]::SetWindowPos($handle, [IntPtr]::new(-1), 0, 0, 0, 0, 0x53) | Out-Null
-  } else {
-    [TouchKeyboardPosition]::Toggle([IntPtr]::new([Int64]${windowHandle}))
-  }
-  exit 0
-} catch {
-  $tabTip = Join-Path $env:CommonProgramFiles 'microsoft shared\\ink\\TabTip.exe'
-  if (Test-Path -LiteralPath $tabTip) {
-    Start-Process -FilePath $tabTip
-    exit 0
-  }
-  [Console]::Error.WriteLine($_.Exception.Message)
-  exit 1
-}
-`;
-  const encoded = Buffer.from(script, 'utf16le').toString('base64');
-  return new Promise(resolve => {
-    const child = spawn('powershell.exe', [
-      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded
-    ], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
-    let errorOutput = '';
-    child.stderr.on('data', chunk => { errorOutput += chunk.toString(); });
-    child.once('error', error => {
-      console.error('無法顯示 Windows 觸控式鍵盤。', error);
-      resolve(false);
-    });
-    child.once('close', code => {
-      if (code !== 0) console.error('無法顯示 Windows 觸控式鍵盤。', errorOutput.trim() || `PowerShell exit code ${code}`);
-      resolve(code === 0);
-    });
-  });
+  const opened = await runTouchKeyboardHelper(windowHandle);
+  if (!opened) console.error('無法顯示 Windows 觸控式鍵盤。');
+  return opened;
 });
 
 // 迷你面板必須永遠在最上層，包含蓋過其他置頂視窗與工作列。
@@ -1368,9 +1448,17 @@ function createWindow(showOnReady = true) {
 if (hasSingleInstanceLock) {
   app.on('before-quit', () => {
     isQuitting = true;
+    stopTouchKeyboardHelper();
   });
 
   app.whenReady().then(() => {
+    if (process.platform === 'win32') {
+      try {
+        ensureTouchKeyboardHelper();
+      } catch (error) {
+        console.error('無法預先啟動 Windows 觸控式鍵盤程序。', error);
+      }
+    }
     fs.readFile(path.join(app.getPath('userData'), 'mini-bounds.json'), 'utf8')
       .then(contents => {
         const bounds = JSON.parse(contents);

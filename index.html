@@ -867,6 +867,7 @@
     .text-format-controls button, .text-format-controls select { height: 28px; padding: 0 7px; border: 1px solid #5c656e; border-radius: 6px; background: #3a4146; color: #fff; font-size: 12px; cursor: pointer; }
     .text-format-controls button.active { background: #1674c4; border-color: #3395ff; }
     #textKeyboardToggleBtn { height: 28px; padding: 0 8px; border: 1px solid #5c656e; background: #3a4146; color: #fff; border-radius: 6px; font-size: 14px; cursor: pointer; }
+    #textKeyboardToggleBtn.active { background: #007bff; border-color: #3395ff; }
     @media (max-width: 900px) { #textFloatingBar { max-width: calc(100vw - 72px); overflow-x: auto; } #textBarFontSelect { max-width: 120px; } }
     #textTouchKeyboard { display: none !important; }
     #textTouchKeyboard.show { display: flex; }
@@ -1236,7 +1237,7 @@
         </select>
         <button type="button" id="textMathBtn" title="插入 LaTeX 公式" aria-label="插入 LaTeX 公式">ƒx</button>
       </div>
-      <button type="button" id="textKeyboardToggleBtn" title="聚焦文字欄位並使用 Windows 觸控式鍵盤" aria-label="Windows 觸控式鍵盤">⌨</button>
+      <button type="button" id="textKeyboardToggleBtn" title="聚焦文字欄位並使用 Windows 觸控式鍵盤" aria-label="Windows 觸控式鍵盤" aria-pressed="false">⌨</button>
       <button type="button" id="textConfirmBtn">✓ 完成</button>
     </div>
     <div id="textTouchKeyboard" role="group" aria-label="觸控式鍵盤">
@@ -2214,6 +2215,7 @@
     let currentPath = null;
     let lassoPoints = [];
     let isEditingText = false;
+    let touchKeyboardInUse = false;
     let textFontChangedWhileEditing = false;
     let editingTextObj = null;
     let editingWorldPos = { x: 0, y: 0 };
@@ -2431,6 +2433,7 @@
       const shouldShow = currentTool === 'text' || isEditingText || (currentTool === 'select' && selectedTexts.length > 0);
       textFloatingBar.classList.toggle('show', shouldShow);
       textConfirmBtn.classList.toggle('show', isEditingText);
+      updateTouchKeyboardButtonState();
       textTouchKeyboard.classList.toggle('show', shouldShow && textTouchKeyboard.dataset.open === '1');
       placeTouchKeyboard();
       let activeCol = textColor;
@@ -2472,6 +2475,12 @@
       textQuickColors.querySelectorAll('.text-swatch-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.color.toLowerCase() === activeCol.toLowerCase());
       });
+    }
+
+    function updateTouchKeyboardButtonState() {
+      const active = isEditingText && touchKeyboardInUse;
+      textKeyboardToggleBtn.classList.toggle('active', active);
+      textKeyboardToggleBtn.setAttribute('aria-pressed', String(active));
     }
 
     function getTextWrapCapacity(fontSize) {
@@ -2569,6 +2578,7 @@
       if (isEditingText) commitInlineTextEditor(false);
       resetZhuyinComposition();
       textEditBeforeSnapshot = capturePageState();
+      touchKeyboardInUse = false;
       isEditingText = true;
       textFontChangedWhileEditing = false;
       editingTextObj = existingTextObj;
@@ -2628,6 +2638,7 @@
       }
       if (textEditBeforeSnapshot && !isSamePageState(textEditBeforeSnapshot, capturePageState())) pushHistorySnapshot(textEditBeforeSnapshot);
       textEditBeforeSnapshot = null;
+      touchKeyboardInUse = false;
       isEditingText = false;
       textFontChangedWhileEditing = false;
       editingTextObj = null;
@@ -7002,8 +7013,12 @@
       }
       try {
         const opened = await showTouchKeyboard();
+        touchKeyboardInUse = opened && isEditingText;
+        updateTouchKeyboardButtonState();
         if (!opened) throw new Error('Windows 觸控式鍵盤未能啟動。');
       } catch (error) {
+        touchKeyboardInUse = false;
+        updateTouchKeyboardButtonState();
         console.error('無法顯示 Windows 觸控式鍵盤。', error);
         window.alert('無法顯示 Windows 觸控式鍵盤，請確認 Windows 觸控鍵盤已啟用。');
       }
@@ -8502,7 +8517,9 @@
 
     function resetWhiteboard() {
       if (isEditingText) {
+        touchKeyboardInUse = false;
         isEditingText = false;
+        updateTouchKeyboardButtonState();
         textEditBeforeSnapshot = null;
         editingTextObj = null;
         inlineTextEditor.style.display = 'none';
