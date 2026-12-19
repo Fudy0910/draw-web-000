@@ -318,6 +318,74 @@ ipcMain.handle('app:presentation-key', async (_event, key) => {
   return result === '1';
 });
 
+ipcMain.handle('app:show-touch-keyboard', async event => {
+  if (process.platform !== 'win32') return false;
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win || win !== mainWindow || win.isDestroyed()) return false;
+  const nativeHandle = win.getNativeWindowHandle();
+  const windowHandle = nativeHandle.length === 8
+    ? nativeHandle.readBigUInt64LE().toString()
+    : String(nativeHandle.readUInt32LE());
+
+  const script = `
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class TouchKeyboardPosition {
+  [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+  public static extern IntPtr FindWindowW(string className, string windowName);
+  [DllImport("user32.dll")]
+  public static extern bool IsWindowVisible(IntPtr hWnd);
+  [DllImport("user32.dll")]
+  public static extern bool SetWindowPos(IntPtr hWnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
+  [ComImport, Guid("37C994E7-432B-4834-A2F7-DCE1F13B834B")]
+  [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  public interface ITipInvocation {
+    void Toggle(IntPtr hwnd);
+  }
+  [ComImport, Guid("4CE576FA-83DC-4F88-951C-9D0782B4E376")]
+  public class UIHostNoLaunch {}
+  public static void Toggle(IntPtr hwnd) {
+    ((ITipInvocation)new UIHostNoLaunch()).Toggle(hwnd);
+  }
+}
+'@
+try {
+  $handle = [TouchKeyboardPosition]::FindWindowW('IPTip_Main_Window', $null)
+  if ($handle -ne [IntPtr]::Zero -and [TouchKeyboardPosition]::IsWindowVisible($handle)) {
+    [TouchKeyboardPosition]::SetWindowPos($handle, [IntPtr]::new(-1), 0, 0, 0, 0, 0x53) | Out-Null
+  } else {
+    [TouchKeyboardPosition]::Toggle([IntPtr]::new([Int64]${windowHandle}))
+  }
+  exit 0
+} catch {
+  $tabTip = Join-Path $env:CommonProgramFiles 'microsoft shared\\ink\\TabTip.exe'
+  if (Test-Path -LiteralPath $tabTip) {
+    Start-Process -FilePath $tabTip
+    exit 0
+  }
+  [Console]::Error.WriteLine($_.Exception.Message)
+  exit 1
+}
+`;
+  const encoded = Buffer.from(script, 'utf16le').toString('base64');
+  return new Promise(resolve => {
+    const child = spawn('powershell.exe', [
+      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded
+    ], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+    let errorOutput = '';
+    child.stderr.on('data', chunk => { errorOutput += chunk.toString(); });
+    child.once('error', error => {
+      console.error('無法顯示 Windows 觸控式鍵盤。', error);
+      resolve(false);
+    });
+    child.once('close', code => {
+      if (code !== 0) console.error('無法顯示 Windows 觸控式鍵盤。', errorOutput.trim() || `PowerShell exit code ${code}`);
+      resolve(code === 0);
+    });
+  });
+});
+
 // 迷你面板必須永遠在最上層，包含蓋過其他置頂視窗與工作列。
 function raiseMiniWindow(win) {
   if (!isMiniWindow(win)) return;

@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('whiteboardApp', {
   saveBoardAppearance: appearance => ipcRenderer.invoke('app:save-board-appearance', appearance),
   getPickerSettings: () => ipcRenderer.invoke('app:get-picker-settings'),
   savePickerSettings: settings => ipcRenderer.invoke('app:save-picker-settings', settings),
+  showTouchKeyboard: () => ipcRenderer.invoke('app:show-touch-keyboard'),
   onPickerSettingsUpdated: callback => {
     const listener = (_event, settings) => callback(settings);
     ipcRenderer.on('app:picker-settings-updated', listener);

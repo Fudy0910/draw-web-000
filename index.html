@@ -371,6 +371,7 @@
       width: 660px;
     }
     .picker-stage {
+      position: relative;
       display: flex;
       width: 52%;
       min-width: 220px;
@@ -486,6 +487,8 @@
       white-space: nowrap;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
     }
+    #pickerResultNumber[hidden] { display: none; }
+    #pickerResultNumber { z-index: 1; }
     .picker-result-person > span:not(.picker-result-number) {
       max-width: 100%;
       font-size: clamp(54px, 8vw, 108px);
@@ -864,9 +867,8 @@
     .text-format-controls button, .text-format-controls select { height: 28px; padding: 0 7px; border: 1px solid #5c656e; border-radius: 6px; background: #3a4146; color: #fff; font-size: 12px; cursor: pointer; }
     .text-format-controls button.active { background: #1674c4; border-color: #3395ff; }
     #textKeyboardToggleBtn { height: 28px; padding: 0 8px; border: 1px solid #5c656e; background: #3a4146; color: #fff; border-radius: 6px; font-size: 14px; cursor: pointer; }
-    #textKeyboardToggleBtn.active { background: #007bff; border-color: #3395ff; }
     @media (max-width: 900px) { #textFloatingBar { max-width: calc(100vw - 72px); overflow-x: auto; } #textBarFontSelect { max-width: 120px; } }
-    #textTouchKeyboard { display: none; position: absolute; left: 0; top: 0; z-index: 560; flex-direction: column; gap: 6px; width: min(760px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))); box-sizing: border-box; padding: 4px 10px calc(10px + env(safe-area-inset-bottom)); background: rgba(43, 49, 55, 0.97); border: 1px solid #66717b; border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38); color: #fff; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+    #textTouchKeyboard { display: none !important; }
     #textTouchKeyboard.show { display: flex; }
     .tk-handle { display: flex; align-items: center; justify-content: space-between; min-height: 44px; color: #cfd6dc; font-size: 12px; cursor: grab; touch-action: none; }
     .tk-handle.dragging { cursor: grabbing; }
@@ -1234,7 +1236,7 @@
         </select>
         <button type="button" id="textMathBtn" title="插入 LaTeX 公式" aria-label="插入 LaTeX 公式">ƒx</button>
       </div>
-      <button type="button" id="textKeyboardToggleBtn" title="觸控式鍵盤" aria-label="觸控式鍵盤" aria-pressed="false">⌨</button>
+      <button type="button" id="textKeyboardToggleBtn" title="聚焦文字欄位並使用 Windows 觸控式鍵盤" aria-label="Windows 觸控式鍵盤">⌨</button>
       <button type="button" id="textConfirmBtn">✓ 完成</button>
     </div>
     <div id="textTouchKeyboard" role="group" aria-label="觸控式鍵盤">
@@ -1568,6 +1570,7 @@
 
   <section id="pickerWidget" hidden aria-label="挑人工具">
     <div class="picker-stage">
+      <span id="pickerResultNumber" class="picker-result-number" hidden></span>
       <div id="pickerResult" class="picker-result" aria-live="polite">?</div>
     </div>
     <div class="picker-panel">
@@ -1861,6 +1864,7 @@
     const pickerWidget = document.getElementById('pickerWidget');
     const pickerShortcutBtn = document.getElementById('pickerShortcutBtn');
     const pickerResult = document.getElementById('pickerResult');
+    const pickerResultNumber = document.getElementById('pickerResultNumber');
     const pickerPlayBtn = document.getElementById('pickerPlayBtn');
     const pickerMinimizeBtn = document.getElementById('pickerMinimizeBtn');
     const pickerCloseBtn = document.getElementById('pickerCloseBtn');
@@ -5719,7 +5723,6 @@
     let touchKeyboardOpen = false;
     let touchKeyboardLayout = 'zhuyin';
     let touchKeyboardShift = false;
-    try { touchKeyboardOpen = localStorage.getItem('textTouchKeyboardOpen') === '1'; } catch (_) {}
 
     const ZHUYIN_SLOT_SYMBOLS = ['ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙ', 'ㄧㄨㄩ', 'ㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ', 'ˉˊˇˋ˙'];
     let zhuyinDict = new Map();
@@ -6693,14 +6696,11 @@
     }
 
     function updateTouchKeyboardState() {
-      textKeyboardToggleBtn.classList.toggle('active', touchKeyboardOpen);
-      textKeyboardToggleBtn.setAttribute('aria-pressed', String(touchKeyboardOpen));
       textTouchKeyboard.dataset.open = touchKeyboardOpen ? '1' : '0';
       textTouchKeyboard.classList.toggle('show', touchKeyboardOpen && textFloatingBar.classList.contains('show'));
       placeTouchKeyboard();
       requestAnimationFrame(updateZhuyinScrollRange);
-      // 使用內建鍵盤時，避免系統虛擬鍵盤同時彈出
-      inlineTextEditor.inputMode = touchKeyboardOpen ? 'none' : '';
+      inlineTextEditor.inputMode = '';
     }
 
     // 鍵盤位置獨立於工具列，依螢幕尺寸記住位置並自動限制在可視區域內。
@@ -6977,10 +6977,36 @@
         suppressTouchKeyClick = false;
       }
     });
-    textKeyboardToggleBtn.addEventListener('mousedown', e => e.preventDefault());
-    textKeyboardToggleBtn.addEventListener('click', e => {
+    textKeyboardToggleBtn.addEventListener('click', async e => {
       e.stopPropagation();
-      setTouchKeyboardOpen(!touchKeyboardOpen);
+      if (!isEditingText) {
+        const selectedText = currentTool === 'select' && selectedTexts.length === 1
+          ? selectedTexts[0]
+          : null;
+        if (selectedText) {
+          openInlineTextEditor(selectedText.x, selectedText.y, selectedText);
+        } else if (currentTool === 'text') {
+          const rect = canvas.getBoundingClientRect();
+          const center = screenToWorld(rect.width / 2, rect.height / 2);
+          openInlineTextEditor(center.x, center.y);
+        } else {
+          return;
+        }
+      }
+      inlineTextEditor.inputMode = '';
+      inlineTextEditor.focus();
+      const showTouchKeyboard = window.whiteboardApp?.showTouchKeyboard;
+      if (typeof showTouchKeyboard !== 'function') {
+        window.alert('無法呼叫 Windows 觸控式鍵盤，請使用白板桌面程式。');
+        return;
+      }
+      try {
+        const opened = await showTouchKeyboard();
+        if (!opened) throw new Error('Windows 觸控式鍵盤未能啟動。');
+      } catch (error) {
+        console.error('無法顯示 Windows 觸控式鍵盤。', error);
+        window.alert('無法顯示 Windows 觸控式鍵盤，請確認 Windows 觸控鍵盤已啟用。');
+      }
     });
     renderTouchKeyboard();
     updateTouchKeyboardState();
@@ -9316,6 +9342,8 @@
 
       function renderResult(values) {
         pickerResult.replaceChildren();
+        pickerResultNumber.textContent = values.length === 1 ? values[0].number || '' : '';
+        pickerResultNumber.hidden = !pickerResultNumber.textContent;
         if (values.length === 1) {
           const person = document.createElement('div');
           person.className = 'picker-result-person';
@@ -9328,12 +9356,6 @@
           const name = document.createElement('span');
           name.textContent = values[0].name;
           person.appendChild(name);
-          if (values[0].number) {
-            const number = document.createElement('span');
-            number.className = 'picker-result-number';
-            number.textContent = values[0].number;
-            person.appendChild(number);
-          }
           pickerResult.appendChild(person);
         } else {
           pickerResult.style.setProperty('--picker-columns', String(values.length === 3 || values.length >= 5 ? 3 : 2));
