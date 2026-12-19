@@ -1606,9 +1606,9 @@
         <div class="picker-row">
           <label class="picker-check"><input id="pickerIrsSource" type="checkbox" checked>IRS 名單</label>
           <select id="pickerList">
-            <option value="irs">IRS 名單</option>
-            <option value="attendance">出席名單</option>
-            <option value="range">自訂範圍</option>
+            <option value="irs" hidden>IRS 名單</option>
+            <option value="attendance" hidden>出席名單</option>
+            <option value="range" hidden>自訂範圍</option>
           </select>
         </div>
         <div class="picker-separator"></div>
@@ -9107,9 +9107,9 @@
           }))
         );
         const options = [
-          { value: 'irs', label: `IRS 名單 (${getAllMembers().length}/${getAllMembers().length})` },
-          { value: 'attendance', label: `出席名單 (${getAllMembers().length}/${getAllMembers().length})` },
-          { value: 'range', label: '自訂範圍' },
+          { value: 'irs', label: `IRS 名單 (${getAllMembers().length}/${getAllMembers().length})`, hidden: true },
+          { value: 'attendance', label: `出席名單 (${getAllMembers().length}/${getAllMembers().length})`, hidden: true },
+          { value: 'range', label: '自訂範圍', hidden: true },
           ...classOptions,
           ...groupOptions
         ];
@@ -9117,6 +9117,7 @@
           const option = document.createElement('option');
           option.value = optionData.value;
           option.textContent = optionData.label;
+          option.hidden = optionData.hidden === true;
           pickerList.appendChild(option);
         });
         if (options.some(option => option.value === selectedValue)) pickerList.value = selectedValue;
