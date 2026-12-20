@@ -61,11 +61,11 @@
     .toolbar {
       background: #333;
       color: white;
-      width: calc(60px + env(safe-area-inset-right));
+      width: calc(52px + env(safe-area-inset-right));
       padding: calc(6px + env(safe-area-inset-top)) calc(3px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) 3px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
       align-items: center;
       position: fixed;
       top: calc(8px + env(safe-area-inset-top));
@@ -87,16 +87,16 @@
     .toolbar::-webkit-scrollbar { display: none; }
     body.toolbar-left #mainToolbar { right: auto; left: 0; }
     .toolbar button, .toolbar label {
-      width: 46px;
-      height: 42px;
-      min-height: 42px;
-      padding: 3px 2px;
+      width: 40px;
+      height: 38px;
+      min-height: 38px;
+      padding: 2px;
       border: none;
       border-radius: 8px;
       cursor: pointer;
       background: #555;
       color: white;
-      font-size: 11px;
+      font-size: 10px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -122,7 +122,7 @@
     .toolbar button.minimize-btn:hover { background: #4c5965; }
     body.toolbar-left #advancedPanel,
     body.toolbar-left .sub-menu {
-      left: calc(66px + env(safe-area-inset-left));
+      left: calc(58px + env(safe-area-inset-left));
       right: auto;
     }
     body.toolbar-left #advancedPanel { max-width: calc(100vw - 80px - env(safe-area-inset-left)); }
@@ -310,7 +310,7 @@
       .app-dialog-panel { padding: 15px; }
     }
 
-    .toolbar svg.icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .toolbar svg.icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
     #pickerWidget {
       position: fixed;
@@ -691,7 +691,7 @@
     .advanced-panel {
       display: none;
       position: fixed;
-      right: calc(66px + env(safe-area-inset-right));
+      right: calc(58px + env(safe-area-inset-right));
       top: calc(140px + env(safe-area-inset-top));
       width: 240px;
       max-width: calc(100vw - 80px - env(safe-area-inset-right));
@@ -731,7 +731,7 @@
     .sub-menu {
       display: none;
       position: fixed;
-      right: calc(66px + env(safe-area-inset-right));
+      right: calc(58px + env(safe-area-inset-right));
       top: calc(110px + env(safe-area-inset-top));
       background: linear-gradient(155deg, rgba(44, 50, 57, 0.98), rgba(20, 25, 31, 0.98));
       border: 1px solid rgba(255, 255, 255, 0.1);
