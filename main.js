@@ -737,19 +737,11 @@ function defaultPickerSettings() {
     classes: [{
       id: 'class-1',
       name: '班級 1',
-      groups: Array.from({ length: 6 }, (_, groupIndex) => ({
-        id: `group-${groupIndex + 1}`,
-        name: `第 ${groupIndex + 1} 組`,
-        members: Array.from({ length: 5 }, (_, memberIndex) => {
-          const number = groupIndex * 5 + memberIndex + 1;
-          return {
-            id: `group-${groupIndex + 1}-member-${memberIndex + 1}`,
-            name: String(number),
-            number: String(number),
-            image: ''
-          };
-        })
-      }))
+      groups: [{
+        id: 'group-1',
+        name: '第 1 組',
+        members: []
+      }]
     }]
   };
 }
