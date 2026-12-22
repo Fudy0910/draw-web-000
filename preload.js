@@ -33,6 +33,17 @@ contextBridge.exposeInMainWorld('whiteboardApp', {
   saveBoardAppearance: appearance => ipcRenderer.invoke('app:save-board-appearance', appearance),
   getPickerSettings: () => ipcRenderer.invoke('app:get-picker-settings'),
   savePickerSettings: settings => ipcRenderer.invoke('app:save-picker-settings', settings),
+  getAccountState: () => ipcRenderer.invoke('app:get-account-state'),
+  signInAccount: (email, password) => ipcRenderer.invoke('app:account-sign-in', email, password),
+  signUpAccount: (email, password) => ipcRenderer.invoke('app:account-sign-up', email, password),
+  signOutAccount: () => ipcRenderer.invoke('app:account-sign-out'),
+  syncAccount: () => ipcRenderer.invoke('app:account-sync'),
+  resolveAccountConflict: choice => ipcRenderer.invoke('app:account-resolve-conflict', choice),
+  onAccountStateUpdated: callback => {
+    const listener = (_event, state) => callback(state);
+    ipcRenderer.on('app:account-state-updated', listener);
+    return () => ipcRenderer.removeListener('app:account-state-updated', listener);
+  },
   showTouchKeyboard: () => ipcRenderer.invoke('app:show-touch-keyboard'),
   onPickerSettingsUpdated: callback => {
     const listener = (_event, settings) => callback(settings);

@@ -1,7 +1,7 @@
 {
-  "name": "digital-whiteboard",
+  "name": "iwb-3",
   "version": "1.1.2",
-  "description": "數位白板桌面應用程式",
+  "description": "IWB 3 桌面應用程式",
   "main": "main.js",
   "author": "Fudy",
   "private": true,
@@ -11,20 +11,20 @@
   },
   "build": {
     "appId": "com.fudy.digital-whiteboard",
-    "productName": "數位白板",
+    "productName": "IWB 3",
     "directories": {
       "output": "dist"
     },
     "win": {
       "icon": "app-icon.ico",
       "target": ["nsis"],
-      "artifactName": "數位白板_Setup_${version}.exe"
+      "artifactName": "IWB 3_Setup_${version}.exe"
     },
     "fileAssociations": [
       {
         "ext": "dwb",
-        "name": "數位白板檔",
-        "description": "數位白板可續畫檔案",
+        "name": "IWB 3 檔",
+        "description": "IWB 3 可續畫檔案",
         "role": "Editor"
       }
     ],
@@ -33,15 +33,19 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "數位白板"
+      "shortcutName": "IWB 3"
     },
     "files": [
       "index.html",
       "main.js",
+      "cloud-account.js",
+      "cloud-config.json",
       "preload.js",
       "settings.html",
+      "splash.html",
       "app-icon.png",
       "assets/picker-button.png",
+      "assets/whiteboard-splash.png",
       "assets/BR10000010.wav",
       "assets/BR10000020.wav",
       "zhuyin-dictionary.json.gz",
