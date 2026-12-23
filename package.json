@@ -38,8 +38,6 @@
     "files": [
       "index.html",
       "main.js",
-      "cloud-account.js",
-      "cloud-config.json",
       "preload.js",
       "settings.html",
       "splash.html",

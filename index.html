@@ -1607,7 +1607,7 @@
             <input id="pickerRangeEnd" type="number" min="1" max="999" value="40" inputmode="numeric" aria-label="範圍結束">
           </div>
         </div>
-        <div id="pickerListRow" class="picker-row" hidden>
+        <div class="picker-row">
           <label class="picker-check"><input id="pickerIrsSource" type="checkbox" checked>IRS 名單</label>
           <select id="pickerList"></select>
         </div>
@@ -1877,7 +1877,6 @@
     const pickerRangeStart = document.getElementById('pickerRangeStart');
     const pickerRangeEnd = document.getElementById('pickerRangeEnd');
     const pickerList = document.getElementById('pickerList');
-    const pickerListRow = document.getElementById('pickerListRow');
     const pickerPresetSound = document.getElementById('pickerPresetSound');
     const pickerCustomSound = document.getElementById('pickerCustomSound');
     const pickerCustomSoundFile = document.getElementById('pickerCustomSoundFile');
@@ -9124,21 +9123,6 @@
       let pickerSettings = { version: 1, classes: [] };
       let preferredList = '';
       let pickerListSource = 'irs';
-      let accountSignedIn = false;
-
-      // 班級名單儲存在登入的帳號裡，未登入時只能使用自訂範圍。
-      function activeListSource() {
-        return accountSignedIn ? pickerListSource : 'range';
-      }
-
-      function applyAccountState(state) {
-        accountSignedIn = Boolean(state && state.signedIn);
-        pickerListRow.hidden = !accountSignedIn;
-        usedCandidates.clear();
-        syncSourceCheckboxes();
-        updatePickerStatus();
-      }
-
       function getAllMembers() {
         return pickerSettings.classes.flatMap(pickerClass =>
           pickerClass.groups.flatMap(group => group.members)
@@ -9177,7 +9161,7 @@
       }
 
       function syncSourceCheckboxes() {
-        const isRange = activeListSource() === 'range';
+        const isRange = pickerListSource === 'range';
         pickerRangeSource.checked = isRange;
         pickerIrsSource.checked = !isRange;
       }
@@ -9315,7 +9299,7 @@
         const low = Math.min(start, end);
         const high = Math.max(start, end);
         const rangeSize = high - low + 1;
-        const listChoice = activeListSource();
+        const listChoice = pickerListSource;
 
         if (listChoice === 'irs' || listChoice === 'attendance') {
           return getAllMembers().map(member => ({
@@ -9629,17 +9613,16 @@
       function updatePickerStatus() {
         const count = Number(pickerCount.value);
         const candidates = getCandidates();
-        const listSource = activeListSource();
         let source = '';
-        if (listSource === 'irs') {
+        if (pickerListSource === 'irs') {
           source = `IRS 名單 (${getAllMembers().length}/${getAllMembers().length})`;
-        } else if (listSource === 'attendance') {
+        } else if (pickerListSource === 'attendance') {
           source = `出席名單 (${getAllMembers().length}/${getAllMembers().length})`;
-        } else if (listSource === 'range') {
+        } else if (pickerListSource === 'range') {
           source = '自訂範圍';
         } else {
           const selectedOption = Array.from(pickerList.options)
-            .find(option => option.value === listSource);
+            .find(option => option.value === pickerListSource);
           source = selectedOption ? selectedOption.text : '';
         }
         pickerStatus.textContent = count === 1
@@ -9832,10 +9815,6 @@
             pickerStatus.textContent = '無法載入挑人設定。';
           });
         window.whiteboardApp.onPickerSettingsUpdated(applyPickerSettings);
-        window.whiteboardApp.getAccountState()
-          .then(applyAccountState)
-          .catch(error => console.error('無法載入帳號狀態。', error));
-        window.whiteboardApp.onAccountStateUpdated(applyAccountState);
       }
 
       loadPrefs();

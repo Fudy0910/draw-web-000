@@ -94,22 +94,6 @@
     .picker-member-delete { background: #b52e3a; }
     .picker-member-delete:hover { background: #d43b48; }
     #pickerSettingsStatus { min-height: 20px; color: #cbd2d9; font-size: 13px; }
-    .picker-locked { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border: 1px solid #49515a; border-radius: 9px; background: #343b42; font-size: 14px; line-height: 1.5; }
-    .picker-locked button { flex-shrink: 0; }
-    .account-card { display: flex; flex-direction: column; gap: 12px; max-width: 480px; padding: 16px; border: 1px solid #49515a; border-radius: 9px; background: #343b42; font-size: 14px; line-height: 1.5; }
-    .account-form { display: flex; flex-direction: column; gap: 12px; }
-    .account-field { display: grid; gap: 6px; }
-    .account-field input { width: 100%; padding: 9px; border: 1px solid #68737e; border-radius: 6px; background: #20252a; color: #fff; font: inherit; }
-    .account-field input:read-only { color: #9aa3ab; }
-    .account-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    .account-primary { background: #1674c4; }
-    .account-primary:hover { background: #1684e8; }
-    .account-card button:disabled { opacity: 0.5; cursor: default; }
-    .account-hint { margin: 0; color: #9aa3ab; font-size: 13px; }
-    .account-identity { overflow-wrap: anywhere; }
-    .account-sync { color: #cbd2d9; }
-    .account-sync.warning { color: #ffd166; }
-    #accountStatus { min-height: 20px; color: #cbd2d9; font-size: 13px; }
     .settings-row-icon { display: inline-flex; vertical-align: middle; margin-left: 8px; color: #cbd2d9; font-size: 16px; line-height: 1; }
     .settings-row-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .page-thumbnail { cursor: zoom-in; }
@@ -160,7 +144,6 @@
       <button class="settings-tab" type="button" data-panel="pagePanel" aria-selected="false">頁面設定</button>
       <button class="settings-tab" type="button" data-panel="appearancePanel" aria-selected="false">白板外觀</button>
       <button class="settings-tab" type="button" data-panel="pickerPanel" aria-selected="false">挑人設定</button>
-      <button class="settings-tab" type="button" data-panel="accountPanel" aria-selected="false">登入帳號</button>
     </nav>
     <section id="toolbarPanel">
       <p>勾選工具以顯示，使用上下按鈕調整排列順序。設定會自動儲存。</p>
@@ -203,12 +186,8 @@
       <p id="appearanceStatus" role="status" aria-live="polite"></p>
     </section>
     <section id="pickerPanel" hidden>
-      <p>設定班級、組別、成員名稱、號碼與照片。班級會儲存到登入的帳號，並立即同步到挑人面板。</p>
-      <div id="pickerLocked" class="picker-locked" hidden>
-        <span id="pickerLockedText"></span>
-        <button id="pickerLockedBtn" type="button">前往登入帳號</button>
-      </div>
-      <div id="pickerSettingsCard" class="picker-settings-card">
+      <p>設定班級、組別、成員名稱、號碼與照片。資料會立即同步到挑人面板。</p>
+      <div class="picker-settings-card">
         <div class="picker-settings-toolbar">
           <select id="pickerClassSelect" aria-label="選擇班級"></select>
           <input id="pickerClassName" type="text" maxlength="40" aria-label="班級名稱">
@@ -225,40 +204,6 @@
         <div id="pickerMemberList" class="picker-member-list"></div>
       </div>
       <p id="pickerSettingsStatus" role="status" aria-live="polite"></p>
-    </section>
-    <section id="accountPanel" hidden>
-      <p>登入帳號後，挑人班級會儲存到帳號，在其他電腦登入同一個帳號就能使用。未登入時，挑人只能使用自訂範圍。</p>
-      <div class="account-card">
-        <div id="accountUnavailable" hidden></div>
-        <form id="accountForm" class="account-form" hidden>
-          <label class="account-field">Email
-            <input id="accountEmail" type="email" maxlength="254" autocomplete="username" required>
-          </label>
-          <label class="account-field">密碼
-            <input id="accountPassword" type="password" minlength="6" maxlength="72" autocomplete="current-password" required>
-          </label>
-          <div class="account-actions">
-            <button id="accountSignInBtn" class="account-primary" type="submit">登入</button>
-            <button id="accountSignUpBtn" type="button">建立帳號</button>
-            <button id="accountReauthSignOutBtn" class="picker-settings-delete" type="button" hidden>登出</button>
-          </div>
-          <p id="accountFormHint" class="account-hint"></p>
-        </form>
-        <div id="accountSignedIn" class="account-form" hidden>
-          <div class="account-identity">已登入：<strong id="accountEmailLabel"></strong></div>
-          <div id="accountSyncLabel" class="account-sync"></div>
-          <div id="accountConflictActions" class="account-actions" hidden>
-            <button id="accountKeepLocalBtn" type="button">保留這台電腦的班級</button>
-            <button id="accountKeepCloudBtn" type="button">改用雲端的班級</button>
-          </div>
-          <div class="account-actions">
-            <button id="accountSyncBtn" type="button">立即同步</button>
-            <button id="accountSignOutBtn" class="picker-settings-delete" type="button">登出</button>
-          </div>
-          <p class="account-hint">登出後，這台電腦不會保留帳號的班級。</p>
-        </div>
-      </div>
-      <p id="accountStatus" role="status" aria-live="polite"></p>
     </section>
   </main>
   <div id="pagePreview" hidden>
@@ -334,37 +279,10 @@
     const pickerAddMemberBtn = document.getElementById('pickerAddMemberBtn');
     const pickerMemberList = document.getElementById('pickerMemberList');
     const pickerSettingsStatus = document.getElementById('pickerSettingsStatus');
-    const pickerSettingsCard = document.getElementById('pickerSettingsCard');
-    const pickerLocked = document.getElementById('pickerLocked');
-    const pickerLockedText = document.getElementById('pickerLockedText');
-    const pickerLockedBtn = document.getElementById('pickerLockedBtn');
-    const accountUnavailable = document.getElementById('accountUnavailable');
-    const accountForm = document.getElementById('accountForm');
-    const accountEmail = document.getElementById('accountEmail');
-    const accountPassword = document.getElementById('accountPassword');
-    const accountSignInBtn = document.getElementById('accountSignInBtn');
-    const accountSignUpBtn = document.getElementById('accountSignUpBtn');
-    const accountReauthSignOutBtn = document.getElementById('accountReauthSignOutBtn');
-    const accountFormHint = document.getElementById('accountFormHint');
-    const accountSignedIn = document.getElementById('accountSignedIn');
-    const accountEmailLabel = document.getElementById('accountEmailLabel');
-    const accountSyncLabel = document.getElementById('accountSyncLabel');
-    const accountConflictActions = document.getElementById('accountConflictActions');
-    const accountKeepLocalBtn = document.getElementById('accountKeepLocalBtn');
-    const accountKeepCloudBtn = document.getElementById('accountKeepCloudBtn');
-    const accountSyncBtn = document.getElementById('accountSyncBtn');
-    const accountSignOutBtn = document.getElementById('accountSignOutBtn');
-    const accountStatus = document.getElementById('accountStatus');
-    const MEMBER_PHOTO_MAX_EDGE = 512;
     let pagePreviewToken = 0;
     let toolbarSettings = { order: toolbarIds.slice(), hidden: [] };
     let boardAppearance = { surface: 'whiteboard', pattern: 'dots', spacing: 18 };
     let pickerSettings = { version: 1, classes: [] };
-    let accountState = {
-      configured: false, signedIn: false, email: '', status: 'signedOut',
-      message: '', ready: false, pendingChanges: false, syncedAt: null
-    };
-    let accountBusy = false;
     let pageOverview = null;
 
     function normalizeSettings(settings) {
@@ -631,12 +549,15 @@
             pickerSettingsStatus.textContent = '照片大小請勿超過 2 MB。';
             return;
           }
-          readMemberPhoto(file).then(image => {
-            member.image = image;
+          const reader = new FileReader();
+          reader.onload = () => {
+            member.image = String(reader.result);
             savePickerSettings();
-          }).catch(() => {
+          };
+          reader.onerror = () => {
             pickerSettingsStatus.textContent = '無法讀取照片。';
-          });
+          };
+          reader.readAsDataURL(file);
         });
         photoLabel.appendChild(photoInput);
 
@@ -677,168 +598,15 @@
       });
     }
 
-    // 成員照片會隨班級同步到雲端，先縮小以減少每次上傳的資料量。
-    async function readMemberPhoto(file) {
-      const bitmap = await createImageBitmap(file);
-      try {
-        const scale = Math.min(1, MEMBER_PHOTO_MAX_EDGE / Math.max(bitmap.width, bitmap.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-        canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        return canvas.toDataURL('image/webp', 0.85);
-      } finally {
-        bitmap.close();
-      }
-    }
-
     async function savePickerSettings() {
       try {
         pickerSettings = await window.whiteboardApp.savePickerSettings(pickerSettings);
-        renderPickerSettings();
-        renderPickerAvailability();
+        pickerSettingsStatus.textContent = '設定已儲存。';
       } catch (error) {
         console.error('無法儲存挑人設定。', error);
         pickerSettingsStatus.textContent = `無法儲存設定：${error.message || '請稍後再試。'}`;
       }
     }
-
-    function describeSync(state) {
-      if (state.status === 'syncing' || (state.status === 'synced' && state.pendingChanges)) {
-        return '正在與雲端同步…';
-      }
-      if (state.status === 'synced') {
-        const time = state.syncedAt
-          ? new Date(state.syncedAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })
-          : '';
-        return `已同步到雲端${time ? `（${time}）` : ''}。`;
-      }
-      if (state.status === 'offline') {
-        return state.pendingChanges
-          ? '目前無法連線，變更已存在這台電腦，連線後會自動同步。'
-          : '目前無法連線，使用上次同步的班級。';
-      }
-      if (state.status === 'reauth') return '登入已過期，請到「登入帳號」重新登入。';
-      return state.message || '同步失敗，請稍後再試。';
-    }
-
-    // 班級儲存在帳號裡，未登入或尚未取得帳號資料時不開放編輯。
-    function renderPickerAvailability() {
-      const editable = accountState.signedIn && accountState.ready;
-      pickerSettingsCard.hidden = !editable;
-      pickerLocked.hidden = editable;
-      pickerLockedBtn.hidden = accountState.signedIn && accountState.status === 'syncing';
-      if (editable) {
-        pickerSettingsStatus.textContent = describeSync(accountState);
-      } else if (!accountState.signedIn) {
-        pickerLockedText.textContent = '請先登入帳號，才能建立與儲存班級。未登入時，挑人只能使用自訂範圍。';
-        pickerSettingsStatus.textContent = '';
-      } else {
-        pickerLockedText.textContent = accountState.status === 'syncing'
-          ? '正在取得帳號的班級…'
-          : `尚未取得帳號的班級：${describeSync(accountState)}`;
-        pickerSettingsStatus.textContent = '';
-      }
-    }
-
-    function renderAccount() {
-      const state = accountState;
-      const reauth = state.signedIn && state.status === 'reauth';
-      const showForm = state.configured && (!state.signedIn || reauth);
-      accountUnavailable.hidden = state.configured;
-      accountUnavailable.textContent = state.configured ? '' : state.message;
-      accountForm.hidden = !showForm;
-      accountSignedIn.hidden = !state.signedIn || reauth;
-      if (showForm) {
-        accountEmail.readOnly = reauth;
-        if (reauth) accountEmail.value = state.email;
-        accountSignInBtn.textContent = reauth ? '重新登入' : '登入';
-        accountSignUpBtn.hidden = reauth;
-        accountReauthSignOutBtn.hidden = !reauth;
-        accountFormHint.textContent = reauth
-          ? '登入已過期，請重新輸入密碼。'
-          : '建立帳號時，會把這台電腦原有的班級複製一份到新帳號。密碼至少 6 個字元。';
-      } else if (state.signedIn) {
-        accountEmailLabel.textContent = state.email;
-        accountSyncLabel.textContent = describeSync(state);
-        accountSyncLabel.classList.toggle('warning', !['syncing', 'synced'].includes(state.status));
-        accountConflictActions.hidden = state.status !== 'conflict';
-        accountSyncBtn.hidden = state.status === 'conflict';
-      }
-      [
-        accountSignInBtn, accountSignUpBtn, accountReauthSignOutBtn, accountKeepLocalBtn,
-        accountKeepCloudBtn, accountSyncBtn, accountSignOutBtn
-      ].forEach(button => {
-        button.disabled = accountBusy;
-      });
-      renderPickerAvailability();
-    }
-
-    async function runAccountAction(pendingText, action) {
-      if (accountBusy) return null;
-      accountBusy = true;
-      accountStatus.textContent = pendingText;
-      renderAccount();
-      try {
-        const result = await action();
-        if (result.state) accountState = result.state;
-        accountStatus.textContent = result.ok ? '' : result.message;
-        return result;
-      } catch (error) {
-        console.error('帳號操作失敗。', error);
-        accountStatus.textContent = '帳號操作失敗，請稍後再試。';
-        return null;
-      } finally {
-        accountBusy = false;
-        renderAccount();
-      }
-    }
-
-    function signOutAccount() {
-      const warning = accountState.pendingChanges
-        ? '這台電腦有尚未同步到雲端的變更，登出後將會遺失。確定要登出嗎？'
-        : '確定要登出嗎？登出後這台電腦不會保留帳號的班級。';
-      if (!confirm(warning)) return;
-      runAccountAction('正在登出…', () => window.whiteboardApp.signOutAccount());
-    }
-
-    accountForm.addEventListener('submit', async event => {
-      event.preventDefault();
-      const result = await runAccountAction('正在登入…', () =>
-        window.whiteboardApp.signInAccount(accountEmail.value, accountPassword.value));
-      if (result && result.ok) accountPassword.value = '';
-    });
-    accountSignUpBtn.addEventListener('click', async () => {
-      if (!accountForm.reportValidity()) return;
-      const email = accountEmail.value.trim();
-      const result = await runAccountAction('正在建立帳號…', () =>
-        window.whiteboardApp.signUpAccount(email, accountPassword.value));
-      if (!result || !result.ok) return;
-      accountPassword.value = '';
-      if (result.confirmationRequired) {
-        accountStatus.textContent = `已寄出確認信到 ${email}，請點選信裡的連結後再登入。`;
-      } else if (result.state.status === 'synced') {
-        accountStatus.textContent = '帳號已建立，並已複製這台電腦原有的班級。';
-      }
-    });
-    accountSignOutBtn.addEventListener('click', signOutAccount);
-    accountReauthSignOutBtn.addEventListener('click', signOutAccount);
-    // 同步進度由帳號狀態事件更新；不鎖定按鈕，網路不穩時仍可登出。
-    accountSyncBtn.addEventListener('click', () => {
-      accountStatus.textContent = '';
-      window.whiteboardApp.syncAccount().catch(error => console.error('無法同步帳號。', error));
-    });
-    accountKeepLocalBtn.addEventListener('click', () => {
-      if (!confirm('雲端的班級會被這台電腦的班級取代，確定嗎？')) return;
-      runAccountAction('', () => window.whiteboardApp.resolveAccountConflict('local'));
-    });
-    accountKeepCloudBtn.addEventListener('click', () => {
-      if (!confirm('這台電腦尚未同步的變更會被雲端的班級取代，確定嗎？')) return;
-      runAccountAction('', () => window.whiteboardApp.resolveAccountConflict('cloud'));
-    });
-    pickerLockedBtn.addEventListener('click', () => {
-      document.querySelector('.settings-tab[data-panel="accountPanel"]').click();
-    });
 
     pickerClassSelect.addEventListener('change', renderPickerSettings);
     pickerClassName.addEventListener('change', () => {
@@ -984,7 +752,6 @@
         document.getElementById('pagePanel').hidden = !showPages;
         document.getElementById('appearancePanel').hidden = activePanel !== 'appearancePanel';
         document.getElementById('pickerPanel').hidden = activePanel !== 'pickerPanel';
-        document.getElementById('accountPanel').hidden = activePanel !== 'accountPanel';
         if (showPages && !pageOverview) loadPages();
       });
     });
@@ -1064,32 +831,10 @@
       }
     }
 
-    async function loadAccount() {
-      try {
-        accountState = await window.whiteboardApp.getAccountState();
-      } catch (error) {
-        console.error('無法載入帳號狀態。', error);
-        accountStatus.textContent = '無法載入帳號狀態，請稍後再試。';
-      }
-      renderAccount();
-    }
-
-    window.whiteboardApp.onAccountStateUpdated(state => {
-      accountState = state;
-      renderAccount();
-    });
-    // 登入、登出或其他電腦更新班級後，改用帳號目前的班級。
-    window.whiteboardApp.onPickerSettingsUpdated(settings => {
-      pickerSettings = settings;
-      renderPickerSettings();
-    });
-
     renderSettings();
     loadSettings();
     renderAppearance();
     loadAppearance();
-    renderAccount();
-    loadAccount();
     loadPickerSettings();
   </script>
 </body>

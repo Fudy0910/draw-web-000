@@ -1,6 +1,4 @@
-const {
-  app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeImage, net, safeStorage, screen, shell, Tray
-} = require('electron');
+const { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, screen, shell, Tray } = require('electron');
 const path = require('path');
 const os = require('os');
 const { spawn } = require('child_process');
@@ -8,12 +6,10 @@ const fs = require('fs/promises');
 const { promisify } = require('util');
 const { gunzip } = require('zlib');
 const packageMetadata = require('./package.json');
-const { createCloudAccount, CloudError } = require('./cloud-account');
 const gunzipAsync = promisify(gunzip);
 
 let mainWindow = null;
 let settingsWindow = null;
-let cloudAccount = null;
 let activeSplash = null;
 let tray = null;
 let isQuitting = false;
@@ -44,9 +40,6 @@ const SPLASH_MARGIN = 48;
 // 啟動畫面異常時每個階段最多等待的時間，避免白板因此無法開啟。
 const SPLASH_PHASE_TIMEOUT_MS = 5000;
 const PRESENTATION_KEYS = new Set(['prev', 'next', 'esc']);
-const ACCOUNT_SYNC_MIN_INTERVAL_MS = 60000;
-const ACCOUNT_PHOTO_MAX_EDGE = 512;
-const ACCOUNT_PHOTO_COMPACT_LENGTH = 200000;
 // 常駐的 PowerShell 程序：偵測前景的放映視窗（PowerPoint 投影片放映、瀏覽器全螢幕簡報等），並送出翻頁／結束按鍵。
 const PRESENTATION_HELPER_SCRIPT = String.raw`
 $ErrorActionPreference = 'SilentlyContinue'
@@ -612,8 +605,6 @@ function openWhiteboard(reveal = showMainWindow) {
 }
 
 function openSettingsWindow() {
-  // 開啟設定時取得其他電腦可能已更新的班級。
-  if (cloudAccount) cloudAccount.syncIfStale(ACCOUNT_SYNC_MIN_INTERVAL_MS);
   if (settingsWindow && !settingsWindow.isDestroyed()) {
     settingsWindow.show();
     settingsWindow.focus();
@@ -848,121 +839,28 @@ function defaultPickerSettings() {
   };
 }
 
-// 縮小過大的成員照片，避免每次同步都要上傳大量資料；挑人畫面最大只以約 200px 顯示照片。
-function compactPickerImages(settings) {
-  settings.classes.forEach(pickerClass => {
-    pickerClass.groups.forEach(group => {
-      group.members.forEach(member => {
-        if (member.image.length <= ACCOUNT_PHOTO_COMPACT_LENGTH) return;
-        try {
-          const image = nativeImage.createFromDataURL(member.image);
-          if (image.isEmpty()) return;
-          const { width, height } = image.getSize();
-          const scale = Math.min(1, ACCOUNT_PHOTO_MAX_EDGE / Math.max(width, height));
-          const resized = scale < 1
-            ? image.resize({
-              width: Math.max(1, Math.round(width * scale)),
-              height: Math.max(1, Math.round(height * scale)),
-              quality: 'best'
-            })
-            : image;
-          const isPng = /^data:image\/png;/i.test(member.image);
-          const data = isPng ? resized.toPNG() : resized.toJPEG(85);
-          const compacted = `data:image/${isPng ? 'png' : 'jpeg'};base64,${data.toString('base64')}`;
-          if (compacted.length < member.image.length) member.image = compacted;
-        } catch (error) {
-          console.error('無法縮小成員照片。', error);
-        }
-      });
-    });
-  });
-  return settings;
-}
-
-// 這台電腦在加入登入帳號功能之前建立的班級，帳號在雲端還沒有資料時會複製一份過去。
-async function readLocalPickerSettings() {
+ipcMain.handle('app:get-picker-settings', async () => {
   try {
     const contents = await fs.readFile(path.join(app.getPath('userData'), 'picker-settings.json'), 'utf8');
     return normalizePickerSettings(JSON.parse(contents));
   } catch (error) {
-    if (error.code !== 'ENOENT') console.error('無法載入這台電腦原有的挑人班級。', error);
-    return defaultPickerSettings();
+    if (error.code === 'ENOENT') return defaultPickerSettings();
+    throw error;
   }
-}
-
-function sendToWindows(channel, payload) {
-  [mainWindow, settingsWindow].forEach(win => {
-    if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
-  });
-}
-
-function loadCloudConfig() {
-  try {
-    return require('./cloud-config.json');
-  } catch (error) {
-    console.error('無法載入 cloud-config.json。', error);
-    return {};
-  }
-}
-
-const cloudAccountReady = hasSingleInstanceLock
-  ? app.whenReady().then(async () => {
-    const account = createCloudAccount({
-      config: loadCloudConfig(),
-      dataDir: app.getPath('userData'),
-      fetchImpl: (url, init) => net.fetch(url, init),
-      cipher: {
-        encrypt: text => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text) : null),
-        decrypt: data => safeStorage.decryptString(data)
-      },
-      normalize: normalizePickerSettings,
-      loadSeed: async () => compactPickerImages(await readLocalPickerSettings()),
-      onStateChange: state => sendToWindows('app:account-state-updated', state),
-      onSettingsChange: settings => {
-        sendToWindows('app:picker-settings-updated', settings || { version: 1, classes: [] });
-      }
-    });
-    await account.init();
-    cloudAccount = account;
-    return account;
-  })
-  : new Promise(() => {});
-
-// 未登入時沒有可用的班級，挑人只能使用自訂範圍。
-ipcMain.handle('app:get-picker-settings', async () => {
-  const account = await cloudAccountReady;
-  return account.getSettings() || { version: 1, classes: [] };
 });
 
 ipcMain.handle('app:save-picker-settings', async (_event, settings) => {
-  const account = await cloudAccountReady;
-  const normalized = await account.saveSettings(settings);
+  const normalized = normalizePickerSettings(settings);
+  await fs.writeFile(
+    path.join(app.getPath('userData'), 'picker-settings.json'),
+    JSON.stringify(normalized, null, 2),
+    'utf8'
+  );
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('app:picker-settings-updated', normalized);
   }
   return normalized;
 });
-
-async function runAccountAction(action) {
-  const account = await cloudAccountReady;
-  try {
-    const result = await action(account);
-    return { ok: true, state: account.getState(), ...result };
-  } catch (error) {
-    if (!(error instanceof CloudError)) console.error('帳號操作失敗。', error);
-    return { ok: false, message: error.message || '請稍後再試。', state: account.getState() };
-  }
-}
-
-ipcMain.handle('app:get-account-state', async () => (await cloudAccountReady).getState());
-ipcMain.handle('app:account-sign-in', (_event, email, password) =>
-  runAccountAction(account => account.signIn(email, password)));
-ipcMain.handle('app:account-sign-up', (_event, email, password) =>
-  runAccountAction(account => account.signUp(email, password)));
-ipcMain.handle('app:account-sign-out', () => runAccountAction(account => account.signOut()));
-ipcMain.handle('app:account-sync', () => runAccountAction(account => account.sync()));
-ipcMain.handle('app:account-resolve-conflict', (_event, choice) =>
-  runAccountAction(account => account.resolveConflict(choice)));
 
 ipcMain.handle('app:get-board-appearance', async () => {
   try {
@@ -1587,11 +1485,7 @@ function createWindow(showOnReady = true) {
   const presentationPollTimer = setInterval(() => {
     pollPresentation().catch(error => console.error('無法偵測簡報放映狀態。', error));
   }, 1500);
-  win.on('show', () => {
-    raiseMiniWindow(win);
-    // 白板重新顯示時取得其他電腦可能已更新的班級。
-    if (cloudAccount) cloudAccount.syncIfStale(ACCOUNT_SYNC_MIN_INTERVAL_MS);
-  });
+  win.on('show', () => raiseMiniWindow(win));
   ['restore', 'maximize', 'enter-full-screen', 'resize', 'focus', 'minimize'].forEach(eventName => {
     win.on(eventName, () => keepMiniCompact(win));
   });
