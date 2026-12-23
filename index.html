@@ -1250,7 +1250,7 @@
         </div>
       </div>
     </div>
-    <textarea id="inlineTextEditor" rows="1" spellcheck="false" placeholder="輸入文字..."></textarea>
+    <textarea id="inlineTextEditor" rows="1" wrap="off" spellcheck="false" placeholder="輸入文字..."></textarea>
 
     <div id="zoomBadgeWrapper">
       <div id="zoomPresetMenu"></div>
@@ -2144,8 +2144,6 @@
       'Tw Cen MT', 'Vladimir Script', 'Webdings', 'Wingdings'
     ]));
     const TEXT_LINE_HEIGHT_RATIO = 1.3;
-    const TEXT_WRAP_BASE_FONT_SIZE = 32;
-    const TEXT_WRAP_BASE_CHARS = 25;
 
     let isDrawing = false;
     let activePointerId = null;
@@ -2354,17 +2352,16 @@
         return;
       }
       const lineHeight = fontSize * TEXT_LINE_HEIGHT_RATIO;
-      const lines = (tObj.text || '').split('\n').map((line, i) =>
-        (tObj.listStyle === 'bullet' ? '• ' : tObj.listStyle === 'number' ? `${i + 1}. ` : '') + line
-      );
       ctx.save();
       ctx.font = `${tObj.italic ? 'italic ' : ''}${tObj.bold ? 'bold ' : ''}${getTextCanvasFont(fontSize, tObj.fontFamily)}`;
+      const fixedWidth = Number.isFinite(tObj.boxWidth) ? Math.max(20, tObj.boxWidth) : null;
+      const lines = getTextObjectLines(tObj, fixedWidth);
       let maxW = 0;
       lines.forEach(line => {
         maxW = Math.max(maxW, ctx.measureText(line).width);
       });
       ctx.restore();
-      tObj.w = Math.max(20, maxW + 10);
+      tObj.w = fixedWidth === null ? Math.max(20, maxW + 10) : fixedWidth;
       tObj.h = Math.max(lineHeight + 4, lines.length * lineHeight + 4);
     }
 
@@ -2429,6 +2426,34 @@
       return `${fontSize}px ${cssFamily}`;
     }
 
+    function getTextObjectLines(tObj, boxWidth = null, measureContext = ctx) {
+      const paragraphs = String(tObj.text || '').split('\n');
+      const prefixFor = index => tObj.listStyle === 'bullet'
+        ? '• '
+        : tObj.listStyle === 'number' ? `${index + 1}. ` : '';
+      if (boxWidth === null) return paragraphs.map((line, index) => prefixFor(index) + line);
+
+      const availableWidth = Math.max(1, boxWidth - 8);
+      return paragraphs.flatMap((paragraph, index) => {
+        const wrapped = [];
+        const prefix = prefixFor(index);
+        let line = '';
+        for (const character of Array.from(paragraph)) {
+          const currentPrefix = wrapped.length === 0 ? prefix : '';
+          if (line && measureContext.measureText(currentPrefix + line + character).width > availableWidth) {
+            wrapped.push(line);
+            line = character;
+          } else {
+            line += character;
+          }
+        }
+        wrapped.push(line);
+        return wrapped.map((wrappedLine, lineIndex) =>
+          (lineIndex === 0 ? prefix : '') + wrappedLine
+        );
+      });
+    }
+
     function updateTextFloatingBarVisibility() {
       const shouldShow = currentTool === 'text' || isEditingText || (currentTool === 'select' && selectedTexts.length > 0);
       textFloatingBar.classList.toggle('show', shouldShow);
@@ -2483,68 +2508,6 @@
       textKeyboardToggleBtn.setAttribute('aria-pressed', String(active));
     }
 
-    function getTextWrapCapacity(fontSize) {
-      return Math.max(1, Math.round(TEXT_WRAP_BASE_CHARS * TEXT_WRAP_BASE_FONT_SIZE / Math.max(1, fontSize)));
-    }
-
-    function wrapTextForFont(text, fontSize) {
-      const capacity = getTextWrapCapacity(fontSize);
-      return text.split('\n').map(line => {
-        const chars = Array.from(line);
-        const wrapped = [];
-        for (let i = 0; i < chars.length; i += capacity) {
-          wrapped.push(chars.slice(i, i + capacity).join(''));
-        }
-        return wrapped.join('\n');
-      }).join('\n');
-    }
-
-    function wrapTextForFontWithSelection(text, fontSize, selectionStart, selectionEnd) {
-      const capacity = getTextWrapCapacity(fontSize);
-      const chars = Array.from(text);
-      const startCodePoint = Array.from(text.slice(0, selectionStart)).length;
-      const endCodePoint = Array.from(text.slice(0, selectionEnd)).length;
-      const positionMap = [0];
-      let output = '';
-      let lineLength = 0;
-
-      chars.forEach((char, index) => {
-        positionMap[index] = output.length;
-        if (char === '\n') {
-          output += char;
-          lineLength = 0;
-        } else {
-          if (lineLength >= capacity) {
-            output += '\n';
-            positionMap[index] = output.length;
-            lineLength = 0;
-          }
-          output += char;
-          lineLength++;
-        }
-        positionMap[index + 1] = output.length;
-      });
-
-      return {
-        text: output,
-        selectionStart: positionMap[startCodePoint] ?? output.length,
-        selectionEnd: positionMap[endCodePoint] ?? output.length
-      };
-    }
-
-    function autoWrapInlineEditor() {
-      const wrapped = wrapTextForFontWithSelection(
-        inlineTextEditor.value,
-        textFontSize,
-        inlineTextEditor.selectionStart,
-        inlineTextEditor.selectionEnd
-      );
-      if (wrapped.text !== inlineTextEditor.value) {
-        inlineTextEditor.value = wrapped.text;
-        inlineTextEditor.setSelectionRange(wrapped.selectionStart, wrapped.selectionEnd);
-      }
-    }
-
     function updateInlineEditorGeometry() {
       if (!isEditingText) return;
       const fontSize = editingTextObj ? editingTextObj.fontSize : textFontSize;
@@ -2568,7 +2531,9 @@
       let maxW = 0;
       lines.forEach(line => maxW = Math.max(maxW, ctx.measureText(line || ' ').width));
       ctx.restore();
-      const worldW = Math.max(60, maxW + 18);
+      const worldW = editingTextObj && Number.isFinite(editingTextObj.boxWidth)
+        ? Math.max(60, editingTextObj.boxWidth)
+        : Math.max(60, maxW + 18);
       const worldH = Math.max(fontSize * TEXT_LINE_HEIGHT_RATIO + 6, lines.length * fontSize * TEXT_LINE_HEIGHT_RATIO + 6);
       inlineTextEditor.style.width = Math.ceil(worldW * viewScale) + 'px';
       inlineTextEditor.style.height = Math.ceil(worldH * viewScale) + 'px';
@@ -2600,7 +2565,6 @@
         inlineTextEditor.value = '';
         editingTextStyle = { bold: false, italic: false, align: 'left', listStyle: 'none', isMath: false };
       }
-      autoWrapInlineEditor();
       inlineTextEditor.style.display = 'block';
       updateInlineEditorGeometry();
       updateTextFloatingBarVisibility();
@@ -2615,7 +2579,7 @@
     function commitInlineTextEditor(selectAfterCommit = false) {
       if (!isEditingText) return;
       resetZhuyinComposition();
-      const rawText = wrapTextForFont(inlineTextEditor.value, textFontSize);
+      const rawText = inlineTextEditor.value;
       const hasContent = rawText.trim().length > 0;
       if (editingTextObj) {
         if (hasContent) {
@@ -3849,11 +3813,10 @@
         targetCtx.fillStyle = tObj.color || '#000000';
         targetCtx.textBaseline = 'top';
         targetCtx.textAlign = ['left', 'center', 'right'].includes(tObj.align) ? tObj.align : 'left';
-        const lines = tObj.text.split('\n');
+        const lines = getTextObjectLines(tObj, Number.isFinite(tObj.boxWidth) ? tObj.w : null, targetCtx);
         lines.forEach((line, i) => {
-          const prefix = tObj.listStyle === 'bullet' ? '• ' : tObj.listStyle === 'number' ? `${i + 1}. ` : '';
           const textX = tObj.align === 'center' ? tObj.x + tObj.w / 2 : tObj.align === 'right' ? tObj.x + tObj.w - 4 : tObj.x + 4;
-          targetCtx.fillText(prefix + line, textX, tObj.y + 2 + i * lineHeight);
+          targetCtx.fillText(line, textX, tObj.y + 2 + i * lineHeight);
         });
         targetCtx.restore();
       };
@@ -4619,6 +4582,7 @@
       }));
       clipboard.texts = selectedTexts.map(t => ({
         text: t.text, x: t.x, y: t.y, w: t.w, h: t.h,
+        boxWidth: t.boxWidth,
         fontSize: t.fontSize, fontFamily: t.fontFamily, color: t.color,
         opacity: t.opacity !== undefined ? t.opacity : 1.0,
         rotation: t.rotation || 0, groupId: t.groupId || null,
@@ -4691,6 +4655,7 @@
           y: item.y + offsetY,
           w: item.w,
           h: item.h,
+          boxWidth: item.boxWidth,
           fontSize: item.fontSize,
           fontFamily: item.fontFamily,
           color: item.color,
@@ -4745,14 +4710,18 @@
 
     function resizeSelectedTexts(scaleX, scaleY, anchorX, anchorY) {
       selectedTexts.forEach(t => {
-        const origCenterX = t.origX + t.origW / 2;
-        const origCenterY = t.origY + t.origH / 2;
-        const centerX = anchorX + (origCenterX - anchorX) * scaleX;
-        const centerY = anchorY + (origCenterY - anchorY) * scaleY;
+        if (t.isMath) {
+          const centerX = anchorX + (t.origX + t.origW / 2 - anchorX) * scaleX;
+          const centerY = anchorY + (t.origY + t.origH / 2 - anchorY) * scaleY;
+          t.x = centerX - t.origW / 2;
+          t.y = centerY - t.origH / 2;
+          return;
+        }
         t.fontSize = t.origFontSize;
+        t.boxWidth = Math.max(20, t.origW * scaleX);
+        t.x = anchorX + (t.origX - anchorX) * scaleX;
+        t.y = anchorY + (t.origY - anchorY) * scaleY;
         measureTextObject(t);
-        t.x = centerX - t.w / 2;
-        t.y = centerY - t.h / 2;
       });
     }
 
@@ -5529,13 +5498,11 @@
       textFontSize = clamped;
       if (isEditingText) {
         if (editingTextObj) editingTextObj.fontSize = clamped;
-        autoWrapInlineEditor();
         updateInlineEditorGeometry();
       } else if (selectedTexts.length > 0) {
         recordUndoStep();
         selectedTexts.forEach(t => {
           t.fontSize = clamped;
-          t.text = wrapTextForFont(t.text || '', clamped);
           measureTextObject(t);
         });
         updateGroupBounds();
@@ -7027,7 +6994,6 @@
     updateTouchKeyboardState();
     loadZhuyinDictionary();
     inlineTextEditor.addEventListener('input', () => {
-      autoWrapInlineEditor();
       updateInlineEditorGeometry();
     });
     inlineTextEditor.addEventListener('pointerdown', e => e.stopPropagation());
