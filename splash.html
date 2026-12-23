@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <title>IWB 3</title>
+  <style>
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: transparent;
+    }
+
+    /* 視窗四周保留透明邊界（由主程序以 margin 參數指定），讓陰影、光暈與放大效果不被裁切。 */
+    .card {
+      position: fixed;
+      inset: var(--margin, 0px);
+      overflow: hidden;
+      border-radius: 18px;
+      background: #0d131f;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 28px rgba(64, 170, 255, 0.35);
+      opacity: 0;
+    }
+
+    .card img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.3) 50%, transparent 62%);
+      transform: translateX(-100%);
+    }
+
+    /* 進場 1650ms（圖示淡入放大，接著掃過一道光）＋退場 350ms，合計約 2 秒。 */
+    .intro .card { animation: card-in 650ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .intro .card::after { animation: sheen 1100ms 550ms ease-in-out both; }
+    .outro .card { animation: card-out 350ms ease-in both; }
+
+    @keyframes card-in {
+      from { opacity: 0; transform: scale(0.8); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes sheen {
+      from { transform: translateX(-100%); }
+      to { transform: translateX(100%); }
+    }
+
+    @keyframes card-out {
+      from { opacity: 1; transform: scale(1); }
+      to { opacity: 0; transform: scale(1.06); }
+    }
+  </style>
+</head>
+<body>
+  <div class="card"><img id="logo" src="assets/whiteboard-splash.png" alt="IWB 3"></div>
+
+  <script>
+    const margin = Number(new URLSearchParams(location.search).get('margin'));
+    if (margin > 0) document.documentElement.style.setProperty('--margin', `${margin}px`);
+
+    // 由主程序呼叫；回傳的 Promise 會在該階段的動畫全部播放完畢後完成。
+    async function playSplash(phase) {
+      if (phase === 'intro') await document.getElementById('logo').decode().catch(() => {});
+      document.body.className = phase;
+      await Promise.all(document.getAnimations().map(animation => animation.finished));
+    }
+  </script>
+</body>
+</html>

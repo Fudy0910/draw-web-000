@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>數位白板 - 系統設定</title>
+  <title>IWB 3 - 系統設定</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -602,7 +602,6 @@
       try {
         pickerSettings = await window.whiteboardApp.savePickerSettings(pickerSettings);
         pickerSettingsStatus.textContent = '設定已儲存。';
-        renderPickerSettings();
       } catch (error) {
         console.error('無法儲存挑人設定。', error);
         pickerSettingsStatus.textContent = `無法儲存設定：${error.message || '請稍後再試。'}`;
