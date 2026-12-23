@@ -1,4 +1,6 @@
-const { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, screen, shell, Tray } = require('electron');
+const {
+  app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeImage, net, safeStorage, screen, shell, Tray
+} = require('electron');
 const path = require('path');
 const os = require('os');
 const { spawn } = require('child_process');
@@ -6,10 +8,13 @@ const fs = require('fs/promises');
 const { promisify } = require('util');
 const { gunzip } = require('zlib');
 const packageMetadata = require('./package.json');
+const { createCloudAccount, CloudError } = require('./cloud-account');
 const gunzipAsync = promisify(gunzip);
 
 let mainWindow = null;
 let settingsWindow = null;
+let cloudAccount = null;
+let activeSplash = null;
 let tray = null;
 let isQuitting = false;
 let restoreMainAfterSettings = false;
@@ -24,13 +29,24 @@ let isFirstMinimize = true;
 let nextPageRequestId = 0;
 const pendingPageRequests = new Map();
 const launchedHidden = process.argv.includes('--hidden');
+// 改名後沿用原本的資料夾存放設定，避免既有的設定遺失；須在取得單一執行個體鎖定前設定。
+app.setPath('userData', path.join(app.getPath('appData'), 'digital-whiteboard'));
+app.setName('IWB 3');
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 const MINI_WIDTH = 52;
 const MINI_HEIGHT = 96;
 const MINI_MARGIN = 12;
 const MINI_PRESENTATION_HEIGHT = 210;
 const MINI_MAX_HEIGHT = 240;
+const SPLASH_AREA_RATIO = 2 / 9;
+const SPLASH_IMAGE_ASPECT = 1334 / 744;
+const SPLASH_MARGIN = 48;
+// 啟動畫面異常時每個階段最多等待的時間，避免白板因此無法開啟。
+const SPLASH_PHASE_TIMEOUT_MS = 5000;
 const PRESENTATION_KEYS = new Set(['prev', 'next', 'esc']);
+const ACCOUNT_SYNC_MIN_INTERVAL_MS = 60000;
+const ACCOUNT_PHOTO_MAX_EDGE = 512;
+const ACCOUNT_PHOTO_COMPACT_LENGTH = 200000;
 // 常駐的 PowerShell 程序：偵測前景的放映視窗（PowerPoint 投影片放映、瀏覽器全螢幕簡報等），並送出翻頁／結束按鍵。
 const PRESENTATION_HELPER_SCRIPT = String.raw`
 $ErrorActionPreference = 'SilentlyContinue'
@@ -158,7 +174,7 @@ if (!hasSingleInstanceLock) {
     if (filePaths.length > 0) {
       openFilesFromPaths(filePaths);
     } else {
-      showMainWindow();
+      openWhiteboard();
     }
   });
 }
@@ -175,14 +191,18 @@ async function readOpenableFiles(filePaths) {
     try {
       files.push({ name: path.basename(filePath), data: await fs.readFile(filePath) });
     } catch (error) {
-      dialog.showErrorBox('數位白板', `無法讀取檔案：${error.message}`);
+      dialog.showErrorBox('IWB 3', `無法讀取檔案：${error.message}`);
     }
   }
   return files;
 }
 
+// 白板顯示後才送出待開啟的檔案，讓儲存詢問與載入提示不會出現在啟動畫面期間。
 function deliverPendingOpenFiles() {
-  if (pendingOpenFiles.length === 0 || !rendererReady || !mainWindow || mainWindow.isDestroyed()) return;
+  if (
+    pendingOpenFiles.length === 0 || !rendererReady ||
+    !mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible()
+  ) return;
   const files = pendingOpenFiles;
   pendingOpenFiles = [];
   mainWindow.webContents.send('app:open-files', files);
@@ -193,12 +213,10 @@ async function openFilesFromPaths(filePaths) {
   const files = await readOpenableFiles(filePaths);
   if (files.length === 0) return;
   pendingOpenFiles = pendingOpenFiles.concat(files);
-  if (!mainWindow || mainWindow.isDestroyed()) {
-    createWindow(true);
-    return;
-  }
-  restoreCanvasWindow(mainWindow);
-  deliverPendingOpenFiles();
+  openWhiteboard(() => {
+    restoreCanvasWindow(mainWindow);
+    deliverPendingOpenFiles();
+  });
 }
 
 function isMiniWindow(win) {
@@ -511,7 +529,91 @@ function showMainWindow() {
   mainWindow.focus();
 }
 
+// 在白板所在螢幕的正中央播放啟動畫面，圖示約佔螢幕面積的 2/9；白板顯示後呼叫 finish() 淡出並關閉。
+function startSplash() {
+  if (activeSplash) return activeSplash;
+
+  const { x, y, width, height } = screen.getDisplayMatching(mainWindow.getBounds()).bounds;
+  const imageHeight = Math.sqrt(width * height * SPLASH_AREA_RATIO / SPLASH_IMAGE_ASPECT);
+  const windowWidth = Math.round(imageHeight * SPLASH_IMAGE_ASPECT) + SPLASH_MARGIN * 2;
+  const windowHeight = Math.round(imageHeight) + SPLASH_MARGIN * 2;
+  const win = new BrowserWindow({
+    x: Math.round(x + (width - windowWidth) / 2),
+    y: Math.round(y + (height - windowHeight) / 2),
+    width: windowWidth,
+    height: windowHeight,
+    title: 'IWB 3',
+    frame: false,
+    transparent: true,
+    resizable: false,
+    movable: false,
+    focusable: false,
+    skipTaskbar: true,
+    hasShadow: false,
+    show: false,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.setIgnoreMouseEvents(true);
+
+  const play = phase => {
+    if (win.isDestroyed()) return Promise.resolve();
+    return Promise.race([
+      win.webContents.executeJavaScript(`playSplash('${phase}')`),
+      new Promise(resolve => setTimeout(resolve, SPLASH_PHASE_TIMEOUT_MS))
+    ]).catch(error => console.error('無法播放啟動畫面動畫。', error));
+  };
+  const splash = {
+    intro: win.loadFile(path.join(__dirname, 'splash.html'), { query: { margin: String(SPLASH_MARGIN) } })
+      .then(() => {
+        win.showInactive();
+        return play('intro');
+      })
+      .catch(error => console.error('無法載入啟動畫面。', error)),
+    finish: () => {
+      splash.finish = () => {};
+      play('outro').then(() => {
+        if (!win.isDestroyed()) win.destroy();
+      });
+    }
+  };
+  win.once('closed', () => {
+    if (activeSplash === splash) activeSplash = null;
+  });
+  activeSplash = splash;
+  return splash;
+}
+
+// 先播放啟動畫面，待進場動畫（以及 ready，若有提供）完成後才以 reveal 顯示白板。
+function revealAfterSplash(reveal, ready) {
+  const splash = startSplash();
+  Promise.all([splash.intro, ready]).then(() => {
+    try {
+      if (!isQuitting) reveal();
+    } finally {
+      splash.finish();
+    }
+  });
+}
+
+// 白板不在畫面上（已關閉到系統匣或尚未顯示）時先播放啟動畫面；已顯示的白板或迷你面板則直接切換。
+function openWhiteboard(reveal = showMainWindow) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow(true);
+  } else if (mainWindow.isVisible()) {
+    reveal();
+  } else {
+    revealAfterSplash(reveal);
+  }
+}
+
 function openSettingsWindow() {
+  // 開啟設定時取得其他電腦可能已更新的班級。
+  if (cloudAccount) cloudAccount.syncIfStale(ACCOUNT_SYNC_MIN_INTERVAL_MS);
   if (settingsWindow && !settingsWindow.isDestroyed()) {
     settingsWindow.show();
     settingsWindow.focus();
@@ -542,7 +644,7 @@ function openSettingsWindow() {
     height: 760,
     minWidth: 480,
     minHeight: 520,
-    title: '數位白板 - 系統設定',
+    title: 'IWB 3 - 系統設定',
     icon: path.join(__dirname, 'app-icon.png'),
     show: false,
     autoHideMenuBar: true,
@@ -581,15 +683,15 @@ function openSettingsWindow() {
 
 function createTray() {
   tray = new Tray(path.join(__dirname, 'app-icon.png'));
-  tray.setToolTip('數位白板');
+  tray.setToolTip('IWB 3');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: '開啟全螢幕白板', click: showMainWindow },
+    { label: '開啟全螢幕白板', click: () => openWhiteboard() },
     { label: '系統設定', click: openSettingsWindow },
     { type: 'separator' },
     { label: '結束程式', click: () => app.quit() },
     { type: 'separator' },
     {
-      label: `數位白板 v${app.getVersion()}｜${packageMetadata.author} 開發｜${new Date().getFullYear()} 年`,
+      label: `IWB 3 v${app.getVersion()}｜${packageMetadata.author} 開發｜${new Date().getFullYear()} 年`,
       enabled: false
     }
   ]));
@@ -746,28 +848,121 @@ function defaultPickerSettings() {
   };
 }
 
-ipcMain.handle('app:get-picker-settings', async () => {
+// 縮小過大的成員照片，避免每次同步都要上傳大量資料；挑人畫面最大只以約 200px 顯示照片。
+function compactPickerImages(settings) {
+  settings.classes.forEach(pickerClass => {
+    pickerClass.groups.forEach(group => {
+      group.members.forEach(member => {
+        if (member.image.length <= ACCOUNT_PHOTO_COMPACT_LENGTH) return;
+        try {
+          const image = nativeImage.createFromDataURL(member.image);
+          if (image.isEmpty()) return;
+          const { width, height } = image.getSize();
+          const scale = Math.min(1, ACCOUNT_PHOTO_MAX_EDGE / Math.max(width, height));
+          const resized = scale < 1
+            ? image.resize({
+              width: Math.max(1, Math.round(width * scale)),
+              height: Math.max(1, Math.round(height * scale)),
+              quality: 'best'
+            })
+            : image;
+          const isPng = /^data:image\/png;/i.test(member.image);
+          const data = isPng ? resized.toPNG() : resized.toJPEG(85);
+          const compacted = `data:image/${isPng ? 'png' : 'jpeg'};base64,${data.toString('base64')}`;
+          if (compacted.length < member.image.length) member.image = compacted;
+        } catch (error) {
+          console.error('無法縮小成員照片。', error);
+        }
+      });
+    });
+  });
+  return settings;
+}
+
+// 這台電腦在加入登入帳號功能之前建立的班級，帳號在雲端還沒有資料時會複製一份過去。
+async function readLocalPickerSettings() {
   try {
     const contents = await fs.readFile(path.join(app.getPath('userData'), 'picker-settings.json'), 'utf8');
     return normalizePickerSettings(JSON.parse(contents));
   } catch (error) {
-    if (error.code === 'ENOENT') return defaultPickerSettings();
-    throw error;
+    if (error.code !== 'ENOENT') console.error('無法載入這台電腦原有的挑人班級。', error);
+    return defaultPickerSettings();
   }
+}
+
+function sendToWindows(channel, payload) {
+  [mainWindow, settingsWindow].forEach(win => {
+    if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+  });
+}
+
+function loadCloudConfig() {
+  try {
+    return require('./cloud-config.json');
+  } catch (error) {
+    console.error('無法載入 cloud-config.json。', error);
+    return {};
+  }
+}
+
+const cloudAccountReady = hasSingleInstanceLock
+  ? app.whenReady().then(async () => {
+    const account = createCloudAccount({
+      config: loadCloudConfig(),
+      dataDir: app.getPath('userData'),
+      fetchImpl: (url, init) => net.fetch(url, init),
+      cipher: {
+        encrypt: text => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text) : null),
+        decrypt: data => safeStorage.decryptString(data)
+      },
+      normalize: normalizePickerSettings,
+      loadSeed: async () => compactPickerImages(await readLocalPickerSettings()),
+      onStateChange: state => sendToWindows('app:account-state-updated', state),
+      onSettingsChange: settings => {
+        sendToWindows('app:picker-settings-updated', settings || { version: 1, classes: [] });
+      }
+    });
+    await account.init();
+    cloudAccount = account;
+    return account;
+  })
+  : new Promise(() => {});
+
+// 未登入時沒有可用的班級，挑人只能使用自訂範圍。
+ipcMain.handle('app:get-picker-settings', async () => {
+  const account = await cloudAccountReady;
+  return account.getSettings() || { version: 1, classes: [] };
 });
 
 ipcMain.handle('app:save-picker-settings', async (_event, settings) => {
-  const normalized = normalizePickerSettings(settings);
-  await fs.writeFile(
-    path.join(app.getPath('userData'), 'picker-settings.json'),
-    JSON.stringify(normalized, null, 2),
-    'utf8'
-  );
+  const account = await cloudAccountReady;
+  const normalized = await account.saveSettings(settings);
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('app:picker-settings-updated', normalized);
   }
   return normalized;
 });
+
+async function runAccountAction(action) {
+  const account = await cloudAccountReady;
+  try {
+    const result = await action(account);
+    return { ok: true, state: account.getState(), ...result };
+  } catch (error) {
+    if (!(error instanceof CloudError)) console.error('帳號操作失敗。', error);
+    return { ok: false, message: error.message || '請稍後再試。', state: account.getState() };
+  }
+}
+
+ipcMain.handle('app:get-account-state', async () => (await cloudAccountReady).getState());
+ipcMain.handle('app:account-sign-in', (_event, email, password) =>
+  runAccountAction(account => account.signIn(email, password)));
+ipcMain.handle('app:account-sign-up', (_event, email, password) =>
+  runAccountAction(account => account.signUp(email, password)));
+ipcMain.handle('app:account-sign-out', () => runAccountAction(account => account.signOut()));
+ipcMain.handle('app:account-sync', () => runAccountAction(account => account.sync()));
+ipcMain.handle('app:account-resolve-conflict', (_event, choice) =>
+  runAccountAction(account => account.resolveConflict(choice)));
 
 ipcMain.handle('app:get-board-appearance', async () => {
   try {
@@ -859,7 +1054,7 @@ ipcMain.handle('app:confirm-close', async event => {
 
   const { response } = await dialog.showMessageBox(win, {
     type: 'question',
-    title: '數位白板',
+    title: 'IWB 3',
     message: '即將關閉白板，是否儲存？',
     buttons: ['是', '否', '取消'],
     defaultId: 0,
@@ -1038,7 +1233,7 @@ ipcMain.handle('file:save-whiteboard', async (event, content) => {
 
   const { canceled, filePath } = await dialog.showSaveDialog(win, {
     title: '儲存可續畫白板檔',
-    defaultPath: path.join(defaultDir, '數位白板.dwb'),
+    defaultPath: path.join(defaultDir, 'IWB 3.dwb'),
     filters: [{ name: '可續畫白板檔', extensions: ['dwb'] }]
   });
   if (canceled || !filePath) return { canceled: true };
@@ -1322,12 +1517,10 @@ ipcMain.handle('app:open-whiteboard', event => {
   restoreMainAfterSettings = false;
   restoreMiniAfterSettings = false;
   restoreMiniBounds = null;
-  if (mainWindow && !mainWindow.isDestroyed()) {
+  openWhiteboard(() => {
     restoreCanvasWindow(mainWindow);
     mainWindow.webContents.send('app:show-canvas');
-  } else {
-    showMainWindow();
-  }
+  });
   settingsWindow.close();
 });
 
@@ -1360,7 +1553,7 @@ function createWindow(showOnReady = true) {
     resizable: false,
     minWidth: 720,
     minHeight: 480,
-    title: '數位白板',
+    title: 'IWB 3',
     icon: path.join(__dirname, 'app-icon.png'),
     backgroundColor: '#00000000',
     frame: false,
@@ -1378,9 +1571,12 @@ function createWindow(showOnReady = true) {
   });
 
   mainWindow = win;
-  win.once('ready-to-show', () => {
-    if (showOnReady) showMainWindow();
-  });
+  if (showOnReady) {
+    revealAfterSplash(() => {
+      showMainWindow();
+      deliverPendingOpenFiles();
+    }, new Promise(resolve => win.once('ready-to-show', resolve)));
+  }
   win.on('close', event => {
     if (isQuitting) return;
     event.preventDefault();
@@ -1391,7 +1587,11 @@ function createWindow(showOnReady = true) {
   const presentationPollTimer = setInterval(() => {
     pollPresentation().catch(error => console.error('無法偵測簡報放映狀態。', error));
   }, 1500);
-  win.on('show', () => raiseMiniWindow(win));
+  win.on('show', () => {
+    raiseMiniWindow(win);
+    // 白板重新顯示時取得其他電腦可能已更新的班級。
+    if (cloudAccount) cloudAccount.syncIfStale(ACCOUNT_SYNC_MIN_INTERVAL_MS);
+  });
   ['restore', 'maximize', 'enter-full-screen', 'resize', 'focus', 'minimize'].forEach(eventName => {
     win.on(eventName, () => keepMiniCompact(win));
   });

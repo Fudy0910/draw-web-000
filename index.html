@@ -6,8 +6,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="數位白板">
-  <title>數位白板</title>
+  <meta name="apple-mobile-web-app-title" content="IWB 3">
+  <title>IWB 3</title>
 
   <link rel="icon" type="image/png" href="app-icon.png">
   <link id="appleTouchIcon" rel="apple-touch-icon" href="">
@@ -1320,7 +1320,7 @@
         <button id="windowPickerCancel" type="button">取消</button>
       </div>
       <div id="windowPickerGrid"></div>
-      <div id="windowPickerStatus" aria-live="polite">不會顯示或擷取數位白板本身。</div>
+      <div id="windowPickerStatus" aria-live="polite">不會顯示或擷取 IWB 3 本身。</div>
     </div>
   </div>
 
@@ -1607,7 +1607,7 @@
             <input id="pickerRangeEnd" type="number" min="1" max="999" value="40" inputmode="numeric" aria-label="範圍結束">
           </div>
         </div>
-        <div class="picker-row">
+        <div id="pickerListRow" class="picker-row" hidden>
           <label class="picker-check"><input id="pickerIrsSource" type="checkbox" checked>IRS 名單</label>
           <select id="pickerList"></select>
         </div>
@@ -1770,8 +1770,8 @@
         document.getElementById('appleTouchIcon').href = pngIconUrl;
 
         const manifest = {
-          name: "數位白板",
-          short_name: "數位白板",
+          name: "IWB 3",
+          short_name: "IWB 3",
           display: "standalone",
           orientation: "any",
           background_color: "#2b3137",
@@ -1877,6 +1877,7 @@
     const pickerRangeStart = document.getElementById('pickerRangeStart');
     const pickerRangeEnd = document.getElementById('pickerRangeEnd');
     const pickerList = document.getElementById('pickerList');
+    const pickerListRow = document.getElementById('pickerListRow');
     const pickerPresetSound = document.getElementById('pickerPresetSound');
     const pickerCustomSound = document.getElementById('pickerCustomSound');
     const pickerCustomSoundFile = document.getElementById('pickerCustomSoundFile');
@@ -2100,7 +2101,7 @@
       }
       window.close();
       setTimeout(() => {
-        document.body.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;background:#2b3137;color:#fff;font-family:sans-serif;gap:16px;"><h2 style="color:#ffc107;">數位白板已關閉</h2><p style="color:#ccc;font-size:14px;">您現在可以關閉此視窗或分頁。</p><button onclick="location.reload()" style="padding:10px 20px;border:none;border-radius:8px;background:#007bff;color:#fff;font-size:15px;font-weight:bold;cursor:pointer;">重新開啟白板</button></div>';
+        document.body.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;background:#2b3137;color:#fff;font-family:sans-serif;gap:16px;"><h2 style="color:#ffc107;">IWB 3 已關閉</h2><p style="color:#ccc;font-size:14px;">您現在可以關閉此視窗或分頁。</p><button onclick="location.reload()" style="padding:10px 20px;border:none;border-radius:8px;background:#007bff;color:#fff;font-size:15px;font-weight:bold;cursor:pointer;">重新開啟白板</button></div>';
       }, 150);
     });
 
@@ -4864,7 +4865,7 @@
     function showWindowPicker(sources) {
       windowPickerGrid.replaceChildren();
       windowPickerStatus.textContent = sources.length
-        ? '不會顯示或擷取數位白板本身。'
+        ? '不會顯示或擷取 IWB 3 本身。'
         : '目前沒有可截圖的其他視窗。';
 
       sources.forEach(source => {
@@ -7008,7 +7009,7 @@
       inlineTextEditor.focus();
       const showTouchKeyboard = window.whiteboardApp?.showTouchKeyboard;
       if (typeof showTouchKeyboard !== 'function') {
-        window.alert('無法呼叫 Windows 觸控式鍵盤，請使用白板桌面程式。');
+        window.alert('無法呼叫 Windows 觸控式鍵盤，請使用 IWB 3 桌面程式。');
         return;
       }
       try {
@@ -8558,7 +8559,7 @@
         });
         const url = URL.createObjectURL(file);
         const link = document.createElement('a');
-        link.download = '數位白板.dwb';
+        link.download = 'IWB 3.dwb';
         link.href = url;
         document.body.appendChild(link);
         link.click();
@@ -9123,6 +9124,20 @@
       let pickerSettings = { version: 1, classes: [] };
       let preferredList = '';
       let pickerListSource = 'irs';
+      let accountSignedIn = false;
+
+      // 班級名單儲存在登入的帳號裡，未登入時只能使用自訂範圍。
+      function activeListSource() {
+        return accountSignedIn ? pickerListSource : 'range';
+      }
+
+      function applyAccountState(state) {
+        accountSignedIn = Boolean(state && state.signedIn);
+        pickerListRow.hidden = !accountSignedIn;
+        usedCandidates.clear();
+        syncSourceCheckboxes();
+        updatePickerStatus();
+      }
 
       function getAllMembers() {
         return pickerSettings.classes.flatMap(pickerClass =>
@@ -9162,7 +9177,7 @@
       }
 
       function syncSourceCheckboxes() {
-        const isRange = pickerListSource === 'range';
+        const isRange = activeListSource() === 'range';
         pickerRangeSource.checked = isRange;
         pickerIrsSource.checked = !isRange;
       }
@@ -9300,7 +9315,7 @@
         const low = Math.min(start, end);
         const high = Math.max(start, end);
         const rangeSize = high - low + 1;
-        const listChoice = pickerListSource;
+        const listChoice = activeListSource();
 
         if (listChoice === 'irs' || listChoice === 'attendance') {
           return getAllMembers().map(member => ({
@@ -9614,16 +9629,17 @@
       function updatePickerStatus() {
         const count = Number(pickerCount.value);
         const candidates = getCandidates();
+        const listSource = activeListSource();
         let source = '';
-        if (pickerListSource === 'irs') {
+        if (listSource === 'irs') {
           source = `IRS 名單 (${getAllMembers().length}/${getAllMembers().length})`;
-        } else if (pickerListSource === 'attendance') {
+        } else if (listSource === 'attendance') {
           source = `出席名單 (${getAllMembers().length}/${getAllMembers().length})`;
-        } else if (pickerListSource === 'range') {
+        } else if (listSource === 'range') {
           source = '自訂範圍';
         } else {
           const selectedOption = Array.from(pickerList.options)
-            .find(option => option.value === pickerListSource);
+            .find(option => option.value === listSource);
           source = selectedOption ? selectedOption.text : '';
         }
         pickerStatus.textContent = count === 1
@@ -9816,6 +9832,10 @@
             pickerStatus.textContent = '無法載入挑人設定。';
           });
         window.whiteboardApp.onPickerSettingsUpdated(applyPickerSettings);
+        window.whiteboardApp.getAccountState()
+          .then(applyAccountState)
+          .catch(error => console.error('無法載入帳號狀態。', error));
+        window.whiteboardApp.onAccountStateUpdated(applyAccountState);
       }
 
       loadPrefs();
