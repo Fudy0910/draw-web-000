@@ -8606,7 +8606,7 @@
       const state = {
         mode: 'countdown', running: false, base: 0, startedAt: 0, presetSeconds: 0,
         laps: [], lastLapMs: 0, lastSecond: -1, tickFlip: false,
-        volume: 0.5, alarmOn: true, left: 100, top: 60, scale: 1
+        volume: 0.5, alarmOn: true, left: 100, top: 60, scale: 0.6
       };
       let loopId = null;
       let flashTimer = null;
@@ -8977,6 +8977,20 @@
         widget.style.setProperty('--tw-scale', state.scale);
       }
 
+      function centerWidget() {
+        state.scale = 0.6;
+        const size = 300 * state.scale;
+        state.left = (window.innerWidth - size) / 2;
+        state.top = (window.innerHeight - size) / 2;
+        applyGeometry();
+        savePrefs();
+      }
+
+      centerWidget();
+      if (window.whiteboardApp && window.whiteboardApp.onWhiteboardReopened) {
+        window.whiteboardApp.onWhiteboardReopened(centerWidget);
+      }
+
       let drag = null;
       widget.addEventListener('pointerdown', event => {
         if (event.target.closest('button, label, input, .tw-vol-arc, .tw-laps, .tw-digit, .tw-digit-menu, .tw-resize')) return;
@@ -9019,7 +9033,9 @@
       }
       resizeHandle.addEventListener('pointerup', endResize);
       resizeHandle.addEventListener('pointercancel', endResize);
-      window.addEventListener('resize', () => { if (!widget.hidden) applyGeometry(); });
+      window.addEventListener('resize', () => {
+        if (!widget.hidden && !document.body.classList.contains('compact')) applyGeometry();
+      });
 
       // ---- 顯示 / 隱藏 ----
       function setWidgetVisible(visible) {
@@ -9223,6 +9239,25 @@
         } catch (error) {
           console.error('無法載入挑人設定。', error);
         }
+      }
+
+      function centerWidgets() {
+        const wasPickerHidden = pickerWidget.hidden;
+        const wasShortcutHidden = pickerShortcutBtn.hidden;
+        pickerWidget.hidden = false;
+        pickerShortcutBtn.hidden = false;
+
+        const pickerRect = pickerWidget.getBoundingClientRect();
+        const shortcutRect = pickerShortcutBtn.getBoundingClientRect();
+        pickerWidget.style.left = `${Math.max(0, (window.innerWidth - pickerRect.width) / 2)}px`;
+        pickerWidget.style.top = `${Math.max(0, (window.innerHeight - pickerRect.height) / 2)}px`;
+        pickerWidget.style.transform = 'none';
+        pickerShortcutBtn.style.left = `${Math.max(0, (window.innerWidth - shortcutRect.width) / 2)}px`;
+        pickerShortcutBtn.style.top = `${Math.max(0, (window.innerHeight - shortcutRect.height) / 2)}px`;
+
+        pickerWidget.hidden = wasPickerHidden;
+        pickerShortcutBtn.hidden = wasShortcutHidden;
+        savePrefs();
       }
 
       function setWidgetVisible(visible) {
@@ -9788,6 +9823,10 @@
       renderPickerListOptions();
       syncSourceCheckboxes();
       updatePickerStatus();
+      centerWidgets();
+      if (window.whiteboardApp && window.whiteboardApp.onWhiteboardReopened) {
+        window.whiteboardApp.onWhiteboardReopened(centerWidgets);
+      }
     })();
     startSparkleAnimation();
   </script>

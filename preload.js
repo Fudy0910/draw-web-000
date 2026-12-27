@@ -24,6 +24,11 @@ contextBridge.exposeInMainWorld('whiteboardApp', {
     ipcRenderer.on('app:show-canvas', listener);
     return () => ipcRenderer.removeListener('app:show-canvas', listener);
   },
+  onWhiteboardReopened: callback => {
+    const listener = () => callback();
+    ipcRenderer.on('app:whiteboard-reopened', listener);
+    return () => ipcRenderer.removeListener('app:whiteboard-reopened', listener);
+  },
   saveWhiteboardFile: content => ipcRenderer.invoke('file:save-whiteboard', content),
   convertOfficeToPdf: (name, data) => ipcRenderer.invoke('file:convert-office-to-pdf', name, data),
   getToolbarSettings: () => ipcRenderer.invoke('app:get-toolbar-settings'),

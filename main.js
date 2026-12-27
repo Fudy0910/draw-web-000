@@ -600,7 +600,12 @@ function openWhiteboard(reveal = showMainWindow) {
   } else if (mainWindow.isVisible()) {
     reveal();
   } else {
-    revealAfterSplash(reveal);
+    revealAfterSplash(() => {
+      reveal();
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('app:whiteboard-reopened');
+      }
+    });
   }
 }
 
