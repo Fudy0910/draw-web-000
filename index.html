@@ -8606,7 +8606,7 @@
       const state = {
         mode: 'countdown', running: false, base: 0, startedAt: 0, presetSeconds: 0,
         laps: [], lastLapMs: 0, lastSecond: -1, tickFlip: false,
-        volume: 0.5, alarmOn: true, left: 100, top: 60, scale: 0.6
+        volume: 0.5, alarmOn: true, left: 100, top: 60, scale: 1
       };
       let loopId = null;
       let flashTimer = null;
@@ -8978,7 +8978,7 @@
       }
 
       function centerWidget() {
-        state.scale = 0.6;
+        state.scale = 1;
         const size = 300 * state.scale;
         state.left = (window.innerWidth - size) / 2;
         state.top = (window.innerHeight - size) / 2;
