@@ -2158,12 +2158,13 @@
     let zoomMode = 'in';
     let currentColor = '#000000';
     let boardAppearance = { surface: 'whiteboard', pattern: 'dots', spacing: 18 };
-    const penTypeColors = {
+    const DEFAULT_PEN_COLORS = Object.freeze({
       normal: '#000000',
-      soft: '#000000',
-      highlighter: '#000000',
-      sparkle: '#000000'
-    };
+      soft: '#ff0000',
+      highlighter: '#ffff00',
+      sparkle: '#0000ff'
+    });
+    const penTypeColors = { ...DEFAULT_PEN_COLORS };
     const shapeColors = {};
     const penTypeSizes = {
       normal: 8,
@@ -2171,6 +2172,9 @@
       highlighter: 8,
       sparkle: 8
     };
+    // 僅在建立新筆畫時放大，避免已儲存的軟筆筆畫改變外觀。
+    const SOFT_PEN_WIDTH_SCALE = 1.5;
+    const strokeSizeFor = (type, size) => type === 'soft' ? size * SOFT_PEN_WIDTH_SCALE : size;
     let eyedropperActive = false;
     let penSize = 8;
     let eraserSize = 20;
@@ -7460,7 +7464,7 @@
         if (currentTool === 'pen') {
           captureLiveDrawingSnapshot();
           const stampedPos = { x: pos.x, y: pos.y, t: performance.now(), p: pos.p };
-          currentPath = { type: penType, color: currentColor, size: parseInt(sizeRange.value) / viewScale, drawScale: viewScale, points: [stampedPos], opacity: 1.0, rotation: 0, noStartTaper: false, noEndTaper: false };
+          currentPath = { type: penType, color: currentColor, size: strokeSizeFor(penType, parseInt(sizeRange.value) / viewScale), drawScale: viewScale, points: [stampedPos], opacity: 1.0, rotation: 0, noStartTaper: false, noEndTaper: false };
           paths.push(currentPath); pages[currentPageIndex].paths = paths; scheduleRedraw();
         } else if (currentTool === 'shape') {
           shapeStartPos = { x: pos.x, y: pos.y };
@@ -7889,10 +7893,11 @@
         const settings = penPointerSettings.get(e.pointerId);
         if (penPointerStreams.size === 0) captureLiveDrawingSnapshot(settings ? settings.penType : penType);
         const stampedPos = { x: pos.x, y: pos.y, t: performance.now(), p: sp.p };
+        const strokeType = settings ? settings.penType : penType;
         const path = {
-          type: settings ? settings.penType : penType,
+          type: strokeType,
           color: settings ? settings.color : currentColor,
-          size: settings ? settings.size : penSize,
+          size: strokeSizeFor(strokeType, settings ? settings.size : penSize),
           points: [stampedPos],
           opacity: 1.0,
           rotation: 0,
@@ -8504,7 +8509,16 @@
       redraw();
     });
 
+    function resetPenColors() {
+      const surfaceColor = boardAppearance.surface === 'blackboard' ? '#ffffff' : '#000000';
+      Object.assign(penTypeColors, DEFAULT_PEN_COLORS, { normal: surfaceColor });
+      Object.keys(shapeColors).forEach(kind => delete shapeColors[kind]);
+      penPointerSettings.forEach(settings => { settings.color = penTypeColors[settings.penType]; });
+      currentColor = currentTool === 'shape' ? surfaceColor : penTypeColors[penType];
+    }
+
     function resetWhiteboard() {
+      resetPenColors();
       if (isEditingText) {
         touchKeyboardInUse = false;
         isEditingText = false;
