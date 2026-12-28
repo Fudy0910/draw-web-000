@@ -1085,6 +1085,7 @@
     .icon-dropdown-btn svg { width: 18px; height: 18px; fill: white; }
     .floating-menu { position: absolute; top: 38px; right: 0; background: white; border: 1px solid #ccc; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); display: none; padding: 6px; flex-direction: column; gap: 4px; min-width: 130px; }
     .floating-menu.show { display: flex; }
+    #objectMenu.opens-above { top: auto; bottom: 38px; }
     .floating-menu button, .floating-menu div { background: transparent; border: none; padding: 9px 12px; text-align: left; font-size: 14px; cursor: pointer; color: #333; border-radius: 6px; white-space: nowrap; height: auto; width: 100%; }
     .floating-menu button:hover, .floating-menu button:active { background: #f0f0f0; color: #007bff; }
 
@@ -4074,6 +4075,7 @@
             }
             topRightMenuWrapper.style.left = menuPosition.left + 'px';
             topRightMenuWrapper.style.top = menuPosition.top + 'px';
+            positionObjectMenu();
           }
         } else {
           topRightMenuWrapper.style.display = 'none';
@@ -4476,7 +4478,19 @@
       groupBounds = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
     }
 
-    iconDropdownBtn.addEventListener('click', (e) => { e.stopPropagation(); objectMenu.classList.toggle('show'); updateLockMenuLabel(); });
+    iconDropdownBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      objectMenu.classList.toggle('show');
+      positionObjectMenu();
+      updateLockMenuLabel();
+    });
+    function positionObjectMenu() {
+      objectMenu.classList.remove('opens-above');
+      if (objectMenu.classList.contains('show') &&
+          objectMenu.getBoundingClientRect().bottom > window.innerHeight) {
+        objectMenu.classList.add('opens-above');
+      }
+    }
     function updateLockMenuLabel() {
       const btn = document.getElementById('menuLock');
       if (hasFixedSelection()) btn.textContent = '🔒 已固定';
