@@ -597,6 +597,72 @@
       font-size: 12px;
       line-height: 1.35;
     }
+    .picker-round-actions { display: flex; gap: 5px; }
+    .picker-round-actions button,
+    .picker-roster-head button {
+      min-width: 34px;
+      min-height: 34px;
+      padding: 0 4px;
+      border: 1px solid #8a9299;
+      border-radius: 6px;
+      background: #626a71;
+      color: #fff;
+      cursor: pointer;
+      font: inherit;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .picker-round-actions button { flex: 1; min-width: 0; }
+    .picker-round-actions button:hover,
+    .picker-roster-head button:hover { background: #168cff; }
+    .picker-redo {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 9px;
+      border: 2px solid #ffad00;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.25);
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .picker-redo[hidden], .picker-roster[hidden], .picker-roster-head button[hidden] { display: none; }
+    .picker-roster {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
+      background: #e9ebec;
+      font-size: 15px;
+    }
+    .picker-roster-head { display: flex; align-items: center; gap: 6px; }
+    .picker-roster-head strong { flex: 1; min-width: 0; }
+    .picker-roster-list {
+      display: grid;
+      min-height: 0;
+      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      align-content: start;
+      gap: 6px;
+      overflow-y: auto;
+      touch-action: pan-y;
+    }
+    .picker-roster-item {
+      display: flex;
+      min-width: 0;
+      min-height: 36px;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: #fff;
+      overflow-wrap: anywhere;
+    }
+    label.picker-roster-item { cursor: pointer; }
+    .picker-roster-item input { flex: none; width: 18px; height: 18px; }
+    .picker-roster-item:has(input:not(:checked)) { background: #c9cdd0; color: #666; text-decoration: line-through; }
     #pickerNumberPad {
       position: fixed;
       z-index: 430;
@@ -1615,6 +1681,14 @@
     <div class="picker-stage">
       <span id="pickerResultNumber" class="picker-result-number" hidden></span>
       <div id="pickerResult" class="picker-result" aria-live="polite">?</div>
+      <div id="pickerRoster" class="picker-roster" hidden>
+        <div class="picker-roster-head">
+          <strong id="pickerRosterTitle"></strong>
+          <button id="pickerAllPresentBtn" type="button">全部出席</button>
+          <button id="pickerRosterCloseBtn" type="button" aria-label="關閉名單">×</button>
+        </div>
+        <div id="pickerRosterList" class="picker-roster-list"></div>
+      </div>
     </div>
     <div class="picker-panel">
       <header class="picker-header">
@@ -1627,6 +1701,13 @@
         </div>
       </header>
       <div class="picker-options">
+        <div id="pickerRedoPrompt" class="picker-redo" role="alert" hidden>
+          <span>全部抽完了！要重新一輪嗎？</span>
+          <div class="picker-round-actions">
+            <button id="pickerRedoYesBtn" type="button">重新一輪</button>
+            <button id="pickerRedoNoBtn" type="button">先不要</button>
+          </div>
+        </div>
         <label class="picker-check"><input id="pickerRepeat" type="checkbox">重複挑人</label>
         <label class="picker-check"><input id="pickerQuick" type="checkbox" checked>快速挑人</label>
         <div class="picker-row">
@@ -1657,6 +1738,12 @@
         <label class="picker-check"><input id="pickerPresetSound" type="checkbox" checked>預設音效</label>
         <label class="picker-check"><input id="pickerCustomSound" type="checkbox">自訂音效</label>
         <input id="pickerCustomSoundFile" type="file" accept="audio/*" hidden>
+        <div class="picker-separator"></div>
+        <div class="picker-round-actions">
+          <button id="pickerNewRoundBtn" type="button">重新一輪</button>
+          <button id="pickerDrawnBtn" type="button">已抽名單</button>
+          <button id="pickerAbsentBtn" type="button">缺席排除</button>
+        </div>
         <p id="pickerStatus" class="picker-status" aria-live="polite">使用自訂範圍 1–40。</p>
       </div>
     </div>
@@ -9536,7 +9623,16 @@
       let activePickAudioSource = null;
       let pickAudioRequestId = 0;
       let activeNumberInput = null;
-      let usedCandidates = new Set();
+      const pickerOptions = pickerWidget.querySelector('.picker-options');
+      const pickerRedoPrompt = document.getElementById('pickerRedoPrompt');
+      const pickerRoster = document.getElementById('pickerRoster');
+      const pickerRosterTitle = document.getElementById('pickerRosterTitle');
+      const pickerRosterList = document.getElementById('pickerRosterList');
+      const pickerAllPresentBtn = document.getElementById('pickerAllPresentBtn');
+      const absentIds = new Set();
+      let drawHistory = [];
+      let roundId = 0;
+      let rosterView = '';
       let animationTimer = null;
       let isPicking = false;
       let dragState = null;
@@ -9593,7 +9689,7 @@
         pickerListSource = source;
         pickerRangeSource.checked = isRange;
         pickerIrsSource.checked = !isRange;
-        usedCandidates.clear();
+        resetRound();
         savePrefs();
         updatePickerStatus();
       }
@@ -9614,7 +9710,7 @@
         if (preferredList && Array.from(pickerList.options).some(option => option.value === preferredList)) {
           pickerList.value = preferredList;
         }
-        usedCandidates.clear();
+        resetRound();
         syncSourceCheckboxes();
         updatePickerStatus();
       }
@@ -9777,15 +9873,81 @@
         }));
       }
 
+      function getPresentCandidates() {
+        return getCandidates().filter(candidate => !absentIds.has(candidate.id));
+      }
+
       function getAvailableCandidates() {
-        const candidates = getCandidates();
-        if (pickerRepeat.checked) return candidates;
-        const available = candidates.filter(candidate => !usedCandidates.has(candidate.id));
-        if (available.length === 0) {
-          usedCandidates.clear();
-          return candidates;
+        const present = getPresentCandidates();
+        if (pickerRepeat.checked) return present;
+        const drawnIds = new Set(drawHistory.map(candidate => candidate.id));
+        return present.filter(candidate => !drawnIds.has(candidate.id));
+      }
+
+      function resetRound() {
+        drawHistory = [];
+        roundId += 1;
+        pickerRedoPrompt.hidden = true;
+        renderRoster();
+      }
+
+      function startNewRound() {
+        resetRound();
+        pickerWidget.dataset.pickerCount = pickerCount.value;
+        pickerResult.replaceChildren('?');
+        pickerResult.classList.remove('pick-multi');
+        pickerResultNumber.hidden = true;
+        updatePickerStatus();
+      }
+
+      function getCandidateLabel(candidate) {
+        return candidate.number && candidate.number !== candidate.name
+          ? `${candidate.name}（${candidate.number}）`
+          : candidate.name;
+      }
+
+      function updateAbsentTitle() {
+        const total = getCandidates().length;
+        pickerRosterTitle.textContent = `出席 ${getPresentCandidates().length}/${total}`;
+      }
+
+      function renderRoster() {
+        pickerRoster.hidden = !rosterView;
+        if (!rosterView) return;
+        pickerAllPresentBtn.hidden = rosterView !== 'absent';
+        if (rosterView === 'drawn') {
+          pickerRosterTitle.textContent = `已抽名單（${drawHistory.length}）`;
+          const items = drawHistory.map((candidate, index) => {
+            const item = document.createElement('div');
+            item.className = 'picker-roster-item';
+            item.textContent = `${index + 1}. ${getCandidateLabel(candidate)}`;
+            return item;
+          });
+          pickerRosterList.replaceChildren(...(items.length ? items : ['尚未抽出任何人。']));
+          return;
         }
-        return available;
+        updateAbsentTitle();
+        pickerRosterList.replaceChildren(...getCandidates().map(candidate => {
+          const item = document.createElement('label');
+          item.className = 'picker-roster-item';
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.checked = !absentIds.has(candidate.id);
+          checkbox.addEventListener('change', () => {
+            if (checkbox.checked) absentIds.delete(candidate.id);
+            else absentIds.add(candidate.id);
+            updateAbsentTitle();
+            updatePickerStatus();
+          });
+          item.append(checkbox, getCandidateLabel(candidate));
+          return item;
+        }));
+      }
+
+      function showRoster(view) {
+        rosterView = rosterView === view ? '' : view;
+        renderRoster();
+        pickerRosterList.scrollTop = 0;
       }
 
       function shuffle(values) {
@@ -9965,30 +10127,47 @@
         return Math.min(16, duration || 6.734);
       }
 
-      function finishPick(values) {
+      function finishPick(values, startedRound) {
         isPicking = false;
+        pickerOptions.inert = false;
         stopPickSound();
         clearInterval(animationTimer);
         animationTimer = null;
         pickerResult.classList.remove('pick-running');
         pickerPlayBtn.disabled = false;
         renderResult(values);
-        if (!pickerRepeat.checked) values.forEach(value => usedCandidates.add(value.id));
         pickerStatus.textContent = `已抽出：${values.map(value => value.name).join('、')}。`;
+        // The source or settings may have changed while the animation was running.
+        if (startedRound === roundId) {
+          drawHistory.push(...values);
+          if (!pickerRepeat.checked) pickerRedoPrompt.hidden = getAvailableCandidates().length > 0;
+        }
         playResultSound();
       }
 
       function startPick() {
         if (isPicking) return;
-        const count = Number(pickerCount.value);
-        pickerWidget.dataset.pickerCount = String(count);
         const available = getAvailableCandidates();
-        const animationCandidates = getCandidates();
-        if (count > available.length) {
+        const animationCandidates = getPresentCandidates();
+        if (!available.length && animationCandidates.length) {
+          pickerRedoPrompt.hidden = false;
+          return;
+        }
+        // Without repeats, the last draw of a round takes whoever is left.
+        const requested = Number(pickerCount.value);
+        const count = pickerRepeat.checked ? requested : Math.min(requested, available.length);
+        if (!count || count > available.length) {
           pickerStatus.textContent = `可抽項目不足，目前只剩 ${available.length} 個。`;
           return;
         }
+        pickerWidget.dataset.pickerCount = String(count);
 
+        const startedRound = roundId;
+        const completePick = () => finishPick(shuffle(available).slice(0, count), startedRound);
+        rosterView = '';
+        renderRoster();
+        pickerRedoPrompt.hidden = true;
+        pickerOptions.inert = true;
         isPicking = true;
         pickerPlayBtn.disabled = true;
         pickerResult.classList.add('pick-running');
@@ -10006,9 +10185,7 @@
           soundRequestId,
           finishOnSoundEnd
             ? () => {
-                if (isPicking && soundRequestId === pickAudioRequestId) {
-                  finishPick(shuffle(available).slice(0, count));
-                }
+                if (isPicking && soundRequestId === pickAudioRequestId) completePick();
               }
             : undefined
         );
@@ -10020,7 +10197,7 @@
             performance.now() - startedAt >= pickDuration &&
             (!finishOnSoundEnd || !activePickAudioSource)
           ) {
-            finishPick(shuffle(available).slice(0, count));
+            completePick();
           }
         }, interval);
       }
@@ -10045,7 +10222,7 @@
         if (!activeNumberInput) return;
         activeNumberInput.value = pickerNumberInput.value;
         clampRangeValue(activeNumberInput);
-        usedCandidates.clear();
+        resetRound();
         savePrefs();
         updatePickerStatus();
         closeNumberPad();
@@ -10053,7 +10230,9 @@
 
       function updatePickerStatus() {
         const count = Number(pickerCount.value);
-        const candidates = getCandidates();
+        const available = getAvailableCandidates();
+        const absentCount = getCandidates().length - getPresentCandidates().length;
+        if (available.length) pickerRedoPrompt.hidden = true;
         let source = '';
         if (pickerListSource === 'irs') {
           source = `IRS 名單 (${getAllMembers().length}/${getAllMembers().length})`;
@@ -10066,9 +10245,10 @@
             .find(option => option.value === pickerListSource);
           source = selectedOption ? selectedOption.text : '';
         }
-        pickerStatus.textContent = count === 1
-          ? `${source}，可抽 ${candidates.length} 個項目。`
-          : `${source}，一次抽 ${count} 個。`;
+        const summary = count === 1
+          ? `${source}，可抽 ${available.length} 個項目`
+          : `${source}，一次抽 ${count} 個`;
+        pickerStatus.textContent = `${summary}${absentCount ? `，缺席 ${absentCount} 人` : ''}。`;
         renderClassroomClasses();
       }
 
@@ -10110,6 +10290,19 @@
         setWidgetVisible(true);
       });
       pickerPlayBtn.addEventListener('click', startPick);
+      document.getElementById('pickerNewRoundBtn').addEventListener('click', startNewRound);
+      document.getElementById('pickerRedoYesBtn').addEventListener('click', startNewRound);
+      document.getElementById('pickerRedoNoBtn').addEventListener('click', () => {
+        pickerRedoPrompt.hidden = true;
+      });
+      document.getElementById('pickerDrawnBtn').addEventListener('click', () => showRoster('drawn'));
+      document.getElementById('pickerAbsentBtn').addEventListener('click', () => showRoster('absent'));
+      document.getElementById('pickerRosterCloseBtn').addEventListener('click', () => showRoster(rosterView));
+      pickerAllPresentBtn.addEventListener('click', () => {
+        getCandidates().forEach(candidate => absentIds.delete(candidate.id));
+        renderRoster();
+        updatePickerStatus();
+      });
       [pickerRepeat, pickerQuick, pickerPresetSound, pickerCustomSound].forEach(control => {
         control.addEventListener('change', () => {
           if (control === pickerPresetSound && pickerPresetSound.checked) pickerCustomSound.checked = false;
@@ -10117,7 +10310,7 @@
             pickerPresetSound.checked = false;
             pickerCustomSoundFile.click();
           }
-          if (control === pickerRepeat) usedCandidates.clear();
+          if (control === pickerRepeat) resetRound();
           savePrefs();
           updatePickerStatus();
         });
@@ -10145,14 +10338,13 @@
         savePrefs();
       });
       pickerCount.addEventListener('change', () => {
-        usedCandidates.clear();
         pickerWidget.dataset.pickerCount = pickerCount.value;
         savePrefs();
         updatePickerStatus();
       });
       pickerList.addEventListener('change', () => {
         pickerListSource = pickerList.value;
-        usedCandidates.clear();
+        resetRound();
         syncSourceCheckboxes();
         savePrefs();
         updatePickerStatus();
@@ -10173,7 +10365,6 @@
         input.addEventListener('change', () => {
           clampRangeValue(input);
           selectSource('range');
-          usedCandidates.clear();
           savePrefs();
           updatePickerStatus();
         });
