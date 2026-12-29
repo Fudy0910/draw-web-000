@@ -1234,6 +1234,7 @@
     body.class-mode :is(.page-range-section, .page-delete) { display: none !important; }
     /* 課堂模式中此按鈕是觸控裝置唯一的結束入口，即使在設定中隱藏也要顯示 */
     body.class-mode #mainToolbar > #classroomBtn { display: flex !important; }
+    body.class-mode.class-minimal.has-class #mainToolbar > [data-toolbar-setting="picker"]:not([hidden]) { display: flex !important; }
   </style>
 </head>
 <body>
@@ -1734,7 +1735,9 @@
       <section class="page-manager-section classroom-options">
         <h3>課堂模式</h3>
         <button id="classModeToggle" type="button">進入課堂模式</button>
-        <label><input type="checkbox" data-classroom-pref="minimalToolbar">只顯示筆、橡皮擦與換頁</label>
+        <label>班級（挑人名單）<select id="classroomClassSelect"></select></label>
+        <p class="dialog-help">班級與學生請在「設定 → 挑人設定」建立。</p>
+        <label><input type="checkbox" data-classroom-pref="minimalToolbar">只顯示筆、橡皮擦與換頁（已選班級時保留挑人）</label>
         <label><input type="checkbox" data-classroom-pref="startInClassMode">開啟白板時自動進入課堂模式</label>
         <p class="dialog-help">課堂模式會隱藏關閉、開檔、擷取、存檔、最小化與刪除頁面。按 Esc 或本按鈕即可結束。</p>
       </section>
@@ -10066,7 +10069,34 @@
         pickerStatus.textContent = count === 1
           ? `${source}，可抽 ${candidates.length} 個項目。`
           : `${source}，一次抽 ${count} 個。`;
+        renderClassroomClasses();
       }
+
+      const classroomClassSelect = document.getElementById('classroomClassSelect');
+
+      function renderClassroomClasses() {
+        const current = pickerSettings.classes.find(item =>
+          item.id === pickerListSource || item.groups.some(group => group.id === pickerListSource));
+        classroomClassSelect.replaceChildren(
+          new Option(pickerSettings.classes.length ? '請選擇班級' : '尚未建立班級', ''),
+          ...pickerSettings.classes.map(item => {
+            const count = item.groups.reduce((sum, group) => sum + group.members.length, 0);
+            return new Option(`${item.name}（${count} 人）`, item.id);
+          })
+        );
+        classroomClassSelect.value = current ? current.id : '';
+        classroomClassSelect.disabled = pickerSettings.classes.length === 0;
+        document.body.classList.toggle('has-class', Boolean(current));
+      }
+
+      classroomClassSelect.addEventListener('change', () => {
+        if (!classroomClassSelect.value) {
+          renderClassroomClasses();
+          return;
+        }
+        preferredList = pickerList.value = classroomClassSelect.value;
+        pickerList.dispatchEvent(new Event('change'));
+      });
 
       pickerBtn.addEventListener('click', () => setWidgetVisible(pickerWidget.hidden));
       pickerCloseBtn.addEventListener('click', () => setWidgetVisible(false));
