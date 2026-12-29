@@ -551,9 +551,14 @@
             pickerSettingsStatus.textContent = '照片大小請勿超過 2 MB。';
             return;
           }
+          if (!photoInput.accept.split(',').includes(file.type)) {
+            pickerSettingsStatus.textContent = '照片僅支援 PNG、JPEG、GIF 或 WebP。';
+            return;
+          }
           const reader = new FileReader();
           reader.onload = () => {
             member.image = String(reader.result);
+            renderPickerSettings();
             savePickerSettings();
           };
           reader.onerror = () => {
@@ -593,6 +598,7 @@
         deleteButton.textContent = '刪除';
         deleteButton.addEventListener('click', () => {
           group.members = group.members.filter(item => item.id !== member.id);
+          renderPickerSettings();
           savePickerSettings();
         });
         row.append(photoLabel, fields, deleteButton);
@@ -602,7 +608,8 @@
 
     async function savePickerSettings() {
       try {
-        pickerSettings = await window.whiteboardApp.savePickerSettings(pickerSettings);
+        // Keep the local objects: the rendered inputs still edit them.
+        await window.whiteboardApp.savePickerSettings(pickerSettings);
         pickerSettingsStatus.textContent = '設定已儲存。';
       } catch (error) {
         console.error('無法儲存挑人設定。', error);
@@ -614,7 +621,13 @@
     pickerClassName.addEventListener('change', () => {
       const item = selectedPickerClass();
       if (!item) return;
-      item.name = pickerClassName.value.trim();
+      const name = pickerClassName.value.trim();
+      if (!name) {
+        pickerClassName.value = item.name;
+        return;
+      }
+      item.name = name;
+      pickerClassSelect.selectedOptions[0].textContent = name;
       savePickerSettings();
     });
     pickerAddClassBtn.addEventListener('click', () => {
@@ -628,21 +641,29 @@
         groups: []
       };
       pickerSettings.classes.push(item);
+      renderPickerSettings();
       pickerClassSelect.value = item.id;
-      pickerGroupSelect.value = '';
+      renderPickerSettings();
       savePickerSettings();
     });
     pickerDeleteClassBtn.addEventListener('click', () => {
       const item = selectedPickerClass();
       if (!item || !confirm(`確定要刪除「${item.name}」及其中所有組別與成員嗎？此操作無法復原。`)) return;
       pickerSettings.classes = pickerSettings.classes.filter(value => value.id !== item.id);
+      renderPickerSettings();
       savePickerSettings();
     });
     pickerGroupSelect.addEventListener('change', renderPickerSettings);
     pickerGroupName.addEventListener('change', () => {
       const group = selectedPickerGroup();
       if (!group) return;
-      group.name = pickerGroupName.value.trim();
+      const name = pickerGroupName.value.trim();
+      if (!name) {
+        pickerGroupName.value = group.name;
+        return;
+      }
+      group.name = name;
+      pickerGroupSelect.selectedOptions[0].textContent = name;
       savePickerSettings();
     });
     pickerAddGroupBtn.addEventListener('click', () => {
@@ -662,6 +683,7 @@
       item.groups.push(group);
       renderPickerSettings();
       pickerGroupSelect.value = group.id;
+      renderPickerSettings();
       savePickerSettings();
     });
     pickerDeleteGroupBtn.addEventListener('click', () => {
@@ -669,18 +691,24 @@
       const group = selectedPickerGroup();
       if (!item || !group || !confirm(`確定要刪除「${group.name}」及其中所有成員嗎？此操作無法復原。`)) return;
       item.groups = item.groups.filter(value => value.id !== group.id);
+      renderPickerSettings();
       savePickerSettings();
     });
     pickerAddMemberBtn.addEventListener('click', () => {
       const item = selectedPickerClass();
       const group = selectedPickerGroup();
       if (!item || !group) return;
+      if (group.members.length >= 100) {
+        pickerSettingsStatus.textContent = '每組最多可建立 100 位成員。';
+        return;
+      }
       group.members.push({
         id: `${group.id}-member-${Date.now()}`,
         name: '',
         number: nextMemberNumber(item),
         image: ''
       });
+      renderPickerSettings();
       savePickerSettings();
     });
 

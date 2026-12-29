@@ -854,13 +854,17 @@ ipcMain.handle('app:get-picker-settings', async () => {
   }
 });
 
+let pickerSettingsWrite = Promise.resolve();
+
 ipcMain.handle('app:save-picker-settings', async (_event, settings) => {
   const normalized = normalizePickerSettings(settings);
-  await fs.writeFile(
+  // Overlapping writes to the same file can corrupt it, so run them in order.
+  pickerSettingsWrite = pickerSettingsWrite.catch(() => {}).then(() => fs.writeFile(
     path.join(app.getPath('userData'), 'picker-settings.json'),
     JSON.stringify(normalized, null, 2),
     'utf8'
-  );
+  ));
+  await pickerSettingsWrite;
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('app:picker-settings-updated', normalized);
   }
