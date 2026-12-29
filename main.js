@@ -155,7 +155,7 @@ while ($true) {
 `;
 const toolbarSettingIds = [
   'close', 'select', 'pen', 'eraser', 'text', 'shape', 'color', 'zoom', 'undo', 'redo',
-  'openFile', 'screenshot', 'timer', 'picker', 'pageNavigation', 'newPage', 'deletePage', 'clear',
+  'openFile', 'screenshot', 'timer', 'picker', 'classroom', 'pageNavigation', 'newPage', 'deletePage', 'clear',
   'save', 'minimize'
 ];
 

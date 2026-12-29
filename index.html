@@ -122,7 +122,7 @@
     .toolbar button.minimize-btn:hover { background: #4c5965; }
     body.toolbar-left #advancedPanel,
     body.toolbar-left .sub-menu {
-      left: calc(58px + env(safe-area-inset-left));
+      left: calc(var(--toolbar-offset, 58px) + env(safe-area-inset-left));
       right: auto;
     }
     body.toolbar-left #advancedPanel { max-width: calc(100vw - 80px - env(safe-area-inset-left)); }
@@ -691,7 +691,7 @@
     .advanced-panel {
       display: none;
       position: fixed;
-      right: calc(58px + env(safe-area-inset-right));
+      right: calc(var(--toolbar-offset, 58px) + env(safe-area-inset-right));
       top: calc(140px + env(safe-area-inset-top));
       width: 240px;
       max-width: calc(100vw - 80px - env(safe-area-inset-right));
@@ -731,7 +731,7 @@
     .sub-menu {
       display: none;
       position: fixed;
-      right: calc(58px + env(safe-area-inset-right));
+      right: calc(var(--toolbar-offset, 58px) + env(safe-area-inset-right));
       top: calc(110px + env(safe-area-inset-top));
       background: linear-gradient(155deg, rgba(44, 50, 57, 0.98), rgba(20, 25, 31, 0.98));
       border: 1px solid rgba(255, 255, 255, 0.1);
@@ -1198,7 +1198,42 @@
     .tw-digit-menu button:hover, .tw-digit-menu button.current { background: linear-gradient(#bfe6fb, #6ec6f2); color: #7a2a24; outline: 1px solid #7ab6cf; }
     .page-indicator { background: #444; color: #ffc107; padding: 4px 2px; border-radius: 5px; font-size: 10px; font-weight: bold; text-align: center; width: 46px; flex-shrink: 0; cursor: pointer; }
     .page-indicator:hover { background: #555; }
-    .page-navigation { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
+    .page-navigation { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; touch-action: none; }
+
+    #pageManagerDialog .app-dialog-panel { width: min(720px, 100%); }
+    #pageManagerDialog .app-dialog-panel > * { flex-shrink: 0; }
+    #pageGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+    .page-card { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 2px solid #49515a; border-radius: 9px; background: #2b3137; }
+    .page-card.current { border-color: #ffc107; }
+    .page-card.dragging { opacity: 0.4; }
+    .page-card.drop-target { border-color: #007bff; border-style: dashed; }
+    .app-dialog .page-card-thumb { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; }
+    .page-card-thumb img { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #20252a; pointer-events: none; }
+    .page-card-actions { display: flex; gap: 4px; }
+    .app-dialog .page-card-actions button { flex: 1; min-height: 36px; padding: 4px; }
+    .app-dialog .page-card-actions .page-drag-handle { cursor: grab; touch-action: none; }
+    .app-dialog .page-card-actions .page-delete:hover { background: #c93646; }
+
+    .classroom-options label { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-height: 36px; font-size: 14px; }
+    .classroom-options input[type="checkbox"] { width: 20px; height: 20px; }
+    .classroom-options select { max-width: 100%; padding: 8px; border: 1px solid #68737e; border-radius: 6px; background: #20252a; color: #fff; }
+    .app-dialog #classModeToggle { min-height: 46px; background: #1674c4; font-size: 16px; }
+
+    body.touch-mode { --toolbar-offset: 66px; }
+    body.touch-mode .toolbar { width: calc(60px + env(safe-area-inset-right)); }
+    body.touch-mode .toolbar button, body.touch-mode .toolbar label { width: 48px; height: 46px; min-height: 46px; }
+    body.touch-mode .toolbar svg.icon { width: 23px; height: 23px; }
+    body.touch-mode .page-indicator { width: 48px; padding: 12px 2px; font-size: 12px; }
+
+    #mainToolbar, #toolbarSideToggle { transition: opacity 0.2s ease; }
+    body.pen-writing #mainToolbar, body.pen-writing #toolbarSideToggle { opacity: 0; pointer-events: none; }
+    body.pen-writing #mainToolbar * { pointer-events: none; }
+
+    body.class-mode #mainToolbar > :is([data-toolbar-setting="close"], [data-toolbar-setting="openFile"], [data-toolbar-setting="screenshot"], [data-toolbar-setting="save"], [data-toolbar-setting="minimize"], [data-toolbar-setting="deletePage"]),
+    body.class-mode.class-minimal #mainToolbar > :not([data-toolbar-setting="pen"], [data-toolbar-setting="eraser"], [data-toolbar-setting="pageNavigation"], [data-toolbar-setting="classroom"]),
+    body.class-mode :is(.page-range-section, .page-delete) { display: none !important; }
+    /* 課堂模式中此按鈕是觸控裝置唯一的結束入口，即使在設定中隱藏也要顯示 */
+    body.class-mode #mainToolbar > #classroomBtn { display: flex !important; }
   </style>
 </head>
 <body>
@@ -1536,6 +1571,10 @@
       </svg>
     </button>
 
+    <button id="classroomBtn" data-toolbar-setting="classroom" class="info" title="課堂模式與觸控設定" aria-label="課堂模式與觸控設定">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9 12 4l10 5-10 5Z"/><path d="M6 11.5V17c3 2.5 9 2.5 12 0v-5.5M22 9v6"/></svg>
+    </button>
+
     <div id="pageNavigation" class="page-navigation" data-toolbar-setting="pageNavigation">
       <button id="prevPageBtn" title="上一頁" aria-label="上一頁">◀</button>
       <span class="page-indicator" id="pageIndicator" role="button" tabindex="0" title="點擊管理頁面" aria-label="開啟頁面管理">1/1</span>
@@ -1665,6 +1704,11 @@
         </div>
       </section>
       <section class="page-manager-section">
+        <h3>頁面縮圖</h3>
+        <p class="dialog-help">點縮圖切換頁面。拖曳 ⠿ 可排序（滑鼠也可直接拖曳縮圖）。</p>
+        <div id="pageGrid"></div>
+      </section>
+      <section class="page-manager-section page-range-section">
         <h3>刪除頁面範圍</h3>
         <div class="page-manager-controls">
           <label for="deletePageStartInput">第</label>
@@ -1678,6 +1722,35 @@
         <p class="dialog-help">包含起始與結束頁。刪除全部頁面時會自動保留一張空白頁。</p>
       </section>
       <p id="pageManagerStatus" class="dialog-status" aria-live="polite"></p>
+    </section>
+  </div>
+
+  <div id="classroomDialog" class="app-dialog" role="dialog" aria-modal="true" aria-labelledby="classroomTitle">
+    <section class="app-dialog-panel">
+      <header class="app-dialog-header">
+        <h2 id="classroomTitle">課堂模式與觸控</h2>
+        <button id="classroomClose" class="app-dialog-close" type="button">完成</button>
+      </header>
+      <section class="page-manager-section classroom-options">
+        <h3>課堂模式</h3>
+        <button id="classModeToggle" type="button">進入課堂模式</button>
+        <label><input type="checkbox" data-classroom-pref="minimalToolbar">只顯示筆、橡皮擦與換頁</label>
+        <label><input type="checkbox" data-classroom-pref="startInClassMode">開啟白板時自動進入課堂模式</label>
+        <p class="dialog-help">課堂模式會隱藏關閉、開檔、擷取、存檔、最小化與刪除頁面。按 Esc 或本按鈕即可結束。</p>
+      </section>
+      <section class="page-manager-section classroom-options">
+        <h3>觸控</h3>
+        <label><input type="checkbox" data-classroom-pref="largeButtons">放大工具列按鈕</label>
+        <label><input type="checkbox" data-classroom-pref="autoHideToolbar">用觸控筆書寫時隱藏工具列</label>
+        <label>手掌防誤觸
+          <select data-classroom-pref="palm">
+            <option value="off">關閉</option>
+            <option value="low">低（忽略大面積接觸與筆書寫中的觸碰）</option>
+            <option value="high">高（更嚴格，提筆後短暫忽略觸碰）</option>
+          </select>
+        </label>
+        <p class="dialog-help">雙指可縮放／平移，三指輕點可復原。接觸面積判斷需觸控硬體支援。</p>
+      </section>
     </section>
   </div>
 
@@ -1888,6 +1961,7 @@
     const pickerNumberClose = document.getElementById('pickerNumberClose');
 
     const prevPageBtn = document.getElementById('prevPageBtn');
+    const pageNavigation = document.getElementById('pageNavigation');
     const nextPageBtn = document.getElementById('nextPageBtn');
     const newPageBtn = document.getElementById('newPageBtn');
     const deletePageBtn = document.getElementById('deletePageBtn');
@@ -3053,7 +3127,7 @@
       pageIndicator.textContent = `${currentPageIndex + 1}/${pages.length}`;
     }
 
-    function openPageManager() {
+    function refreshPageManager() {
       jumpPageInput.min = '1';
       jumpPageInput.max = String(pages.length);
       jumpPageInput.value = String(currentPageIndex + 1);
@@ -3064,6 +3138,11 @@
       deletePageEndInput.max = String(pages.length);
       deletePageEndInput.value = String(currentPageIndex + 1);
       pageManagerStatus.textContent = '';
+      renderPageGrid();
+    }
+
+    function openPageManager() {
+      refreshPageManager();
       pageManagerDialog.classList.add('show');
       jumpPageInput.focus();
       jumpPageInput.select();
@@ -3083,7 +3162,10 @@
       return value;
     }
 
-    pageIndicator.addEventListener('click', openPageManager);
+    pageIndicator.addEventListener('click', () => {
+      if (!suppressPageIndicatorClick) openPageManager();
+      suppressPageIndicatorClick = false;
+    });
     pageIndicator.addEventListener('keydown', event => {
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
@@ -3128,6 +3210,158 @@
     deletePageEndInput.addEventListener('keydown', event => {
       if (event.key === 'Enter') deletePageRangeBtn.click();
     });
+
+    const pageGrid = document.getElementById('pageGrid');
+    let pageDrag = null;
+    let suppressPageGridClick = false;
+
+    function renderPageGrid() {
+      const overview = createPageOverview();
+      pageGrid.replaceChildren(...overview.pages.map(({ index, number, thumbnail }) => {
+        const card = document.createElement('div');
+        card.className = 'page-card';
+        card.classList.toggle('current', index === overview.currentPageIndex);
+        card.dataset.index = index;
+        card.innerHTML = `
+          <button type="button" class="page-card-thumb" data-action="open" aria-label="前往第 ${number} 頁">
+            <img alt="" draggable="false"><span>第 ${number} 頁</span>
+          </button>
+          <div class="page-card-actions">
+            <button type="button" class="page-drag-handle" title="拖曳排序" aria-label="拖曳第 ${number} 頁排序">⠿</button>
+            <button type="button" data-action="duplicate">複製</button>
+            <button type="button" data-action="export" title="匯出為 PNG 圖片">匯出</button>
+            <button type="button" class="page-delete" data-action="delete">刪除</button>
+          </div>`;
+        card.querySelector('img').src = thumbnail;
+        return card;
+      }));
+    }
+
+    function duplicatePage(index) {
+      syncPageViewState();
+      const source = pages[index];
+      pages.splice(index + 1, 0, {
+        ...source,
+        paths: source.paths.map(path => ({ ...path, points: path.points.map(point => ({ ...point })) })),
+        images: source.images.map(image => ({ ...image })),
+        texts: (source.texts || []).map(text => ({ ...text })),
+        undoStack: [],
+        redoStack: []
+      });
+      switchPage(index + 1, false);
+    }
+
+    function movePage(from, to) {
+      syncPageViewState();
+      const currentPage = pages[currentPageIndex];
+      pages.splice(to, 0, ...pages.splice(from, 1));
+      switchPage(pages.indexOf(currentPage), false);
+    }
+
+    function exportPage(index) {
+      const link = document.createElement('a');
+      link.download = `IWB 3-第${index + 1}頁.png`;
+      link.href = createPageOverview(index).thumbnail;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
+
+    pageGrid.addEventListener('click', event => {
+      const button = event.target.closest('button[data-action]');
+      if (!button || suppressPageGridClick) return;
+      const index = Number(button.closest('.page-card').dataset.index);
+      const action = button.dataset.action;
+      if (action === 'open') {
+        switchPage(index);
+        closePageManager();
+      } else if (action === 'export') {
+        exportPage(index);
+      } else if (action === 'duplicate') {
+        duplicatePage(index);
+        refreshPageManager();
+      } else {
+        const question = pages.length === 1
+          ? '這是唯一的頁面，確定要清成空白頁嗎？此操作無法復原。'
+          : `確定要刪除第 ${index + 1} 頁嗎？此操作無法復原。`;
+        if (!confirm(question)) return;
+        removePageRange(index, index);
+        refreshPageManager();
+      }
+    });
+
+    pageGrid.addEventListener('pointerdown', event => {
+      const card = event.target.closest('.page-card');
+      if (!card || event.button !== 0) return;
+      // 觸控與筆只能從把手拖曳，縮圖區域保留給捲動
+      const canDrag = event.target.closest('.page-drag-handle') ||
+        (event.pointerType === 'mouse' && event.target.closest('.page-card-thumb'));
+      if (!canDrag) return;
+      pageDrag = { card, pointerId: event.pointerId, x: event.clientX, y: event.clientY, target: null, moved: false };
+    });
+    window.addEventListener('pointermove', event => {
+      if (!pageDrag || event.pointerId !== pageDrag.pointerId) return;
+      if (!pageDrag.moved && Math.hypot(event.clientX - pageDrag.x, event.clientY - pageDrag.y) < 8) return;
+      pageDrag.moved = true;
+      pageDrag.card.classList.add('dragging');
+      const panel = pageGrid.closest('.app-dialog-panel');
+      const panelRect = panel.getBoundingClientRect();
+      if (event.clientY < panelRect.top + 48) panel.scrollTop -= 16;
+      else if (event.clientY > panelRect.bottom - 48) panel.scrollTop += 16;
+      const hovered = document.elementFromPoint(event.clientX, event.clientY);
+      const target = hovered && hovered.closest('#pageGrid .page-card');
+      if (pageDrag.target) pageDrag.target.classList.remove('drop-target');
+      pageDrag.target = target !== pageDrag.card ? target : null;
+      if (pageDrag.target) pageDrag.target.classList.add('drop-target');
+    });
+    function finishPageDrag(event) {
+      if (!pageDrag || event.pointerId !== pageDrag.pointerId) return;
+      const { card, target, moved } = pageDrag;
+      pageDrag = null;
+      card.classList.remove('dragging');
+      if (target) target.classList.remove('drop-target');
+      if (!moved) return;
+      suppressPageGridClick = true;
+      setTimeout(() => { suppressPageGridClick = false; }, 0);
+      if (event.type === 'pointerup' && target) {
+        movePage(Number(card.dataset.index), Number(target.dataset.index));
+        refreshPageManager();
+      }
+    }
+    window.addEventListener('pointerup', finishPageDrag);
+    window.addEventListener('pointercancel', finishPageDrag);
+
+    function turnPage(step) {
+      if (isEditingText) commitInlineTextEditor(false);
+      switchPage(currentPageIndex + step);
+    }
+
+    let lastPageWheelTime = 0;
+    pageNavigation.addEventListener('wheel', event => {
+      event.preventDefault();
+      const delta = event.deltaY || event.deltaX;
+      if (!delta || event.timeStamp - lastPageWheelTime < 200) return;
+      lastPageWheelTime = event.timeStamp;
+      turnPage(delta > 0 ? 1 : -1);
+    }, { passive: false });
+
+    let pageSwipeStart = null;
+    let suppressPageIndicatorClick = false;
+    pageIndicator.addEventListener('pointerdown', event => {
+      suppressPageIndicatorClick = false;
+      pageSwipeStart = { x: event.clientX, y: event.clientY };
+      pageIndicator.setPointerCapture(event.pointerId);
+    });
+    pageIndicator.addEventListener('pointerup', event => {
+      if (!pageSwipeStart) return;
+      const dx = event.clientX - pageSwipeStart.x;
+      const dy = event.clientY - pageSwipeStart.y;
+      pageSwipeStart = null;
+      if (Math.abs(dx) < 24 || Math.abs(dx) < Math.abs(dy)) return;
+      suppressPageIndicatorClick = true;
+      turnPage(dx < 0 ? 1 : -1);
+    });
+    pageIndicator.addEventListener('pointercancel', () => { pageSwipeStart = null; });
 
     function resetViewTransform() {
       viewScale = 1.0;
@@ -8616,6 +8850,172 @@
       });
       window.whiteboardApp.notifyRendererReady();
     }
+    (function setupClassroomAndTouch() {
+      const PREFS_KEY = 'classroomPrefs';
+      const PALM_LIMITS = { low: { size: 80, penDelay: 0 }, high: { size: 45, penDelay: 600 } };
+      const dialog = document.getElementById('classroomDialog');
+      const classModeToggle = document.getElementById('classModeToggle');
+      const controls = Array.from(dialog.querySelectorAll('[data-classroom-pref]'));
+      const prefs = {
+        minimalToolbar: false,
+        startInClassMode: false,
+        largeButtons: false,
+        autoHideToolbar: true,
+        palm: 'low'
+      };
+      try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch (_) {}
+
+      function applyPrefs() {
+        document.body.classList.toggle('class-minimal', prefs.minimalToolbar);
+        document.body.classList.toggle('touch-mode', prefs.largeButtons);
+      }
+
+      function setClassMode(enabled) {
+        document.body.classList.toggle('class-mode', enabled);
+        classModeToggle.textContent = enabled ? '結束課堂模式' : '進入課堂模式';
+      }
+
+      controls.forEach(control => {
+        const key = control.dataset.classroomPref;
+        const property = control.type === 'checkbox' ? 'checked' : 'value';
+        control[property] = prefs[key];
+        control.addEventListener('change', () => {
+          prefs[key] = control[property];
+          try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (_) {}
+          applyPrefs();
+        });
+      });
+
+      document.getElementById('classroomBtn').addEventListener('click', () => dialog.classList.add('show'));
+      document.getElementById('classroomClose').addEventListener('click', () => dialog.classList.remove('show'));
+      dialog.addEventListener('click', event => {
+        if (event.target === dialog) dialog.classList.remove('show');
+      });
+      classModeToggle.addEventListener('click', () => {
+        setClassMode(!document.body.classList.contains('class-mode'));
+        dialog.classList.remove('show');
+      });
+
+      // 使用捕獲階段，在其他 Esc 處理器關閉彈出視窗前判斷是否該結束課堂模式
+      window.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        if (dialog.classList.contains('show')) {
+          dialog.classList.remove('show');
+          return;
+        }
+        const popupOpen = isEditingText || eyedropperActive ||
+          document.querySelector('.app-dialog.show, #windowPicker.show, .show-sub, #advancedPanel.show') ||
+          !document.getElementById('pickerWidget').hidden;
+        if (!popupOpen) setClassMode(false);
+      }, true);
+
+      applyPrefs();
+      if (prefs.startInClassMode) setClassMode(true);
+      if (window.whiteboardApp && window.whiteboardApp.onWhiteboardReopened) {
+        window.whiteboardApp.onWhiteboardReopened(() => {
+          if (prefs.startInClassMode) setClassMode(true);
+        });
+      }
+
+      const penContacts = new Set();
+      const rejectedTouches = new Set();
+      const tapTouches = new Map();
+      let lastPenUpTime = -Infinity;
+      let toolbarRevealTimer = 0;
+      let fingerTap = null;
+
+      function isPalm(event) {
+        const limit = PALM_LIMITS[prefs.palm];
+        if (!limit) return false;
+        return Math.max(event.width, event.height) > limit.size ||
+          penContacts.size > 0 || performance.now() - lastPenUpTime < limit.penDelay;
+      }
+
+      function cancelTouchStroke() {
+        clearTimeout(blankLongPressTimer);
+        if (isDrawing && pendingHistorySnapshot) restorePageState(pendingHistorySnapshot);
+        pendingHistorySnapshot = null;
+        isDrawing = false;
+        currentPath = null;
+        lassoPoints = [];
+        activeTouchEraserPos = null;
+        activePointerId = null;
+        hasLiveDrawingSnapshot = false;
+        redraw();
+      }
+
+      function rejectTouch(pointerId) {
+        rejectedTouches.add(pointerId);
+        tapTouches.delete(pointerId);
+        activeCanvasTouches.delete(pointerId);
+        if (activeCanvasTouches.size === 0) isTwoFingerGesture = false;
+        if (activePointerId === pointerId) cancelTouchStroke();
+      }
+
+      canvas.addEventListener('pointerdown', event => {
+        if (event.pointerType === 'pen' && event.button === 0) {
+          if (PALM_LIMITS[prefs.palm]) Array.from(activeCanvasTouches.keys()).forEach(rejectTouch);
+          penContacts.add(event.pointerId);
+          clearTimeout(toolbarRevealTimer);
+          if (prefs.autoHideToolbar && ['pen', 'eraser', 'shape'].includes(currentTool)) {
+            document.body.classList.add('pen-writing');
+          }
+          return;
+        }
+        if (event.pointerType !== 'touch') return;
+        if (isPalm(event)) {
+          rejectedTouches.add(event.pointerId);
+          event.stopImmediatePropagation();
+          event.preventDefault();
+          return;
+        }
+        if (tapTouches.size === 0) {
+          fingerTap = { time: performance.now(), fingers: 0, moved: false, viewScale, viewOffsetX, viewOffsetY };
+        }
+        tapTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        fingerTap.fingers = Math.max(fingerTap.fingers, tapTouches.size);
+      }, true);
+
+      canvas.addEventListener('pointermove', event => {
+        if (event.pointerType !== 'touch') return;
+        const limit = PALM_LIMITS[prefs.palm];
+        // 手掌剛接觸時面積可能很小，壓下後才超過門檻
+        if (!rejectedTouches.has(event.pointerId) && limit && Math.max(event.width, event.height) > limit.size) {
+          rejectTouch(event.pointerId);
+        }
+        if (rejectedTouches.has(event.pointerId)) {
+          event.stopImmediatePropagation();
+          return;
+        }
+        const start = tapTouches.get(event.pointerId);
+        if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 24) fingerTap.moved = true;
+      }, true);
+
+      function finishContact(event) {
+        if (event.pointerType === 'pen') {
+          if (!penContacts.delete(event.pointerId) || penContacts.size > 0) return;
+          lastPenUpTime = performance.now();
+          toolbarRevealTimer = setTimeout(() => document.body.classList.remove('pen-writing'), 800);
+          return;
+        }
+        if (rejectedTouches.delete(event.pointerId)) {
+          event.stopImmediatePropagation();
+          return;
+        }
+        if (!tapTouches.delete(event.pointerId)) return;
+        if (event.type === 'pointercancel') fingerTap.moved = true;
+        if (tapTouches.size === 0 && fingerTap.fingers === 3 && !fingerTap.moved &&
+            performance.now() - fingerTap.time < 600) {
+          ({ viewScale, viewOffsetX, viewOffsetY } = fingerTap);
+          syncPageViewState();
+          undoAction();
+          redraw();
+        }
+      }
+      canvas.addEventListener('pointerup', finishContact, true);
+      canvas.addEventListener('pointercancel', finishContact, true);
+    })();
+
     (function setupTimerWidget() {
       const widget = document.getElementById('timerWidget');
       const timerBtn = document.getElementById('timerBtn');
