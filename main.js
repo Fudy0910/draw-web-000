@@ -18,6 +18,9 @@ let restoreMiniAfterSettings = false;
 let restoreMiniBounds = null;
 let lastMiniBounds = null;
 let miniModeActive = false;
+let ghostModeActive = false;
+// 書寫時視窗暫時放大為全螢幕，此處保留工具列原本的位置。
+let ghostToolbarBounds = null;
 let pendingOpenFiles = [];
 let rendererReady = false;
 let miniBoundsSaveTimer = null;
@@ -34,6 +37,9 @@ const MINI_HEIGHT = 96;
 const MINI_MARGIN = 12;
 const MINI_PRESENTATION_HEIGHT = 210;
 const MINI_MAX_HEIGHT = 240;
+const GHOST_WIDTH = 44;
+// 必須大於 MINI_MAX_HEIGHT，透明工具列才不會被當成迷你面板。
+const GHOST_HEIGHT = 424;
 const SPLASH_AREA_RATIO = 2 / 9;
 const SPLASH_IMAGE_ASPECT = 1334 / 744;
 const SPLASH_MARGIN = 48;
@@ -477,9 +483,108 @@ ipcMain.handle('app:show-touch-keyboard', async event => {
   return opened;
 });
 
-// 迷你面板必須永遠在最上層，包含蓋過其他置頂視窗與工作列。
+function waitForPaint(win) {
+  return win.webContents.executeJavaScript(
+    'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))'
+  );
+}
+
+// 切換大小時先隱藏視窗，避免透明視窗閃出黑色或拉伸的畫面。
+async function setGhostBounds(win, bounds, layout) {
+  win.setOpacity(0);
+  try {
+    win.webContents.send('app:ghost-layout', layout);
+    win.setBounds(bounds);
+    await waitForPaint(win);
+  } finally {
+    if (!win.isDestroyed()) win.setOpacity(1);
+  }
+}
+
+// 在桌面上書寫時放大為全螢幕；滑鼠模式只保留工具列，讓其餘畫面可直接操作。
+async function setGhostDrawing(win, drawing) {
+  if (drawing === Boolean(ghostToolbarBounds)) return;
+  if (!drawing) {
+    const bounds = ghostToolbarBounds;
+    ghostToolbarBounds = null;
+    await setGhostBounds(win, bounds, null);
+    return;
+  }
+  ghostToolbarBounds = win.getBounds();
+  const display = screen.getDisplayMatching(ghostToolbarBounds).bounds;
+  await setGhostBounds(win, display, {
+    x: ghostToolbarBounds.x - display.x,
+    y: ghostToolbarBounds.y - display.y,
+    width: ghostToolbarBounds.width,
+    height: ghostToolbarBounds.height
+  });
+}
+
+function leaveGhostMode(win) {
+  if (!ghostModeActive || !win || win.isDestroyed()) return;
+  ghostModeActive = false;
+  ghostToolbarBounds = null;
+  win.setOpacity(1);
+  win.setAlwaysOnTop(false);
+  win.setFocusable(true);
+  win.setMinimumSize(720, 480);
+  win.setBounds(screen.getDisplayMatching(win.getBounds()).bounds);
+  win.webContents.send('app:ghost-ended');
+}
+
+function getGhostWindow(event) {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  return ghostModeActive && win && win === mainWindow && !win.isDestroyed() ? win : null;
+}
+
+ipcMain.handle('app:enter-ghost', async (event, onLeft) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (process.platform !== 'win32' || !win || win !== mainWindow || win.isDestroyed() || ghostModeActive) return false;
+
+  const { workArea } = screen.getDisplayMatching(win.getBounds());
+  const height = Math.min(GHOST_HEIGHT, workArea.height);
+  const bounds = {
+    x: onLeft ? workArea.x : workArea.x + workArea.width - GHOST_WIDTH,
+    y: workArea.y + Math.round((workArea.height - height) / 2),
+    width: GHOST_WIDTH,
+    height
+  };
+  ghostModeActive = true;
+
+  win.setOpacity(0);
+  try {
+    win.setKiosk(false);
+    win.setFullScreen(false);
+    win.setResizable(false);
+    win.setMinimumSize(0, 0);
+    win.setFocusable(false);
+    win.setAlwaysOnTop(true, 'screen-saver');
+    win.setBounds(bounds);
+    win.blur();
+    await waitForPaint(win);
+  } finally {
+    if (!win.isDestroyed()) win.setOpacity(1);
+  }
+  if (!ghostModeActive || win.isDestroyed()) return false;
+  win.showInactive();
+  raiseMiniWindow(win);
+  return true;
+});
+
+ipcMain.handle('app:ghost-draw', async (event, drawing) => {
+  const win = getGhostWindow(event);
+  if (win) await setGhostDrawing(win, Boolean(drawing));
+});
+
+ipcMain.handle('app:open-settings', event => {
+  if (getGhostWindow(event)) openSettingsWindow();
+});
+
+// 迷你面板與透明工具列必須永遠在最上層，包含蓋過其他置頂視窗與工作列。
 function raiseMiniWindow(win) {
-  if (!isMiniWindow(win)) return;
+  // 擷取畫面時視窗暫時隱藏，此時不可重新置頂。
+  const isGhostWindow = ghostModeActive && win && !win.isDestroyed() && win.isVisible();
+  if (!isMiniWindow(win) && !isGhostWindow) return;
   win.setAlwaysOnTop(true, 'screen-saver');
   win.moveTop();
 }
@@ -515,6 +620,7 @@ function showMainWindow() {
     return;
   }
   miniModeActive = false;
+  leaveGhostMode(mainWindow);
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.setKiosk(true);
   mainWindow.setFullScreen(true);
@@ -616,7 +722,9 @@ function openSettingsWindow() {
     return;
   }
 
-  restoreMainAfterSettings = !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible();
+  // 透明模式的工具列保留在畫面上，關閉設定後仍停留在透明模式。
+  restoreMainAfterSettings = !ghostModeActive &&
+    !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible();
   restoreMiniAfterSettings = false;
   restoreMiniBounds = null;
   if (restoreMainAfterSettings) {
@@ -652,7 +760,11 @@ function openSettingsWindow() {
     }
   });
   settingsWindow = win;
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => {
+    // 透明模式下前景是其他程式，需置頂才不會開在它後面。
+    if (ghostModeActive) win.setAlwaysOnTop(true);
+    win.show();
+  });
   win.on('closed', () => {
     if (settingsWindow === win) settingsWindow = null;
     if (restoreMainAfterSettings && !isQuitting && mainWindow && !mainWindow.isDestroyed()) {
@@ -1374,16 +1486,12 @@ ipcMain.handle('app:minimize-to-corner', async event => {
     height: MINI_HEIGHT
   };
 
-  const waitForPaint = () => win.webContents.executeJavaScript(
-    'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))'
-  );
-
   // 視窗保持透明度 0，直到迷你面板已在小視窗內繪製完成，避免全螢幕透明視窗顯示黑色。
   win.setOpacity(0);
   presentationActive = false;
   try {
     await win.webContents.executeJavaScript("document.body.classList.add('compact')");
-    await waitForPaint();
+    await waitForPaint(win);
     win.setKiosk(false);
     win.setFullScreen(false);
     win.setResizable(false);
@@ -1399,7 +1507,7 @@ ipcMain.handle('app:minimize-to-corner', async event => {
       JSON.stringify(bounds),
       'utf8'
     ).catch(error => console.error('無法儲存迷你面板位置。', error));
-    await waitForPaint();
+    await waitForPaint(win);
   } finally {
     if (!win.isDestroyed()) {
       win.setOpacity(1);
@@ -1440,6 +1548,7 @@ function restoreCanvasWindow(win) {
   if (!win || win.isDestroyed()) return;
 
   miniModeActive = false;
+  leaveGhostMode(win);
   const { bounds } = screen.getDisplayMatching(win.getBounds());
   win.setAlwaysOnTop(false);
   win.setFocusable(true);

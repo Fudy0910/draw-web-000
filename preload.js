@@ -18,6 +18,19 @@ contextBridge.exposeInMainWorld('whiteboardApp', {
   },
   minimizeToCorner: () => ipcRenderer.invoke('app:minimize-to-corner'),
   restoreCanvas: () => ipcRenderer.invoke('app:restore-canvas'),
+  enterGhost: onLeft => ipcRenderer.invoke('app:enter-ghost', onLeft),
+  setGhostDrawing: drawing => ipcRenderer.invoke('app:ghost-draw', drawing),
+  openSettings: () => ipcRenderer.invoke('app:open-settings'),
+  onGhostLayout: callback => {
+    const listener = (_event, layout) => callback(layout);
+    ipcRenderer.on('app:ghost-layout', listener);
+    return () => ipcRenderer.removeListener('app:ghost-layout', listener);
+  },
+  onGhostEnded: callback => {
+    const listener = () => callback();
+    ipcRenderer.on('app:ghost-ended', listener);
+    return () => ipcRenderer.removeListener('app:ghost-ended', listener);
+  },
   openWhiteboard: () => ipcRenderer.invoke('app:open-whiteboard'),
   onShowCanvas: callback => {
     const listener = () => callback();
