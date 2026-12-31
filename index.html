@@ -112,14 +112,10 @@
       pointer-events: none;
     }
     .toolbar button.active { background: #007bff; }
-    .toolbar button.danger { background: #dc3545; }
-    .toolbar button.success { background: #28a745; }
-    .toolbar button.info { background: #17a2b8; }
-    .toolbar button.warning { background: #ffc107; color: #333; font-weight: bold; }
-    .toolbar button.close-btn { background: #6c757d; }
-    .toolbar button.close-btn:hover { background: #dc3545; }
-    .toolbar button.minimize-btn { background: #6c757d; }
-    .toolbar button.minimize-btn:hover { background: #4c5965; }
+    /* 工具列按鈕去背，選取中的工具改以藍色圖示表示 */
+    #mainToolbar > button, #mainToolbar > div > button { background: transparent; }
+    #mainToolbar > button.active, #mainToolbar > div > button.active { color: #4dabf7; }
+    #mainToolbar > #closeBtn:hover { color: #ff6b6b; }
     body.toolbar-left #advancedPanel,
     body.toolbar-left .sub-menu {
       left: calc(var(--toolbar-offset, 58px) + env(safe-area-inset-left));
@@ -310,7 +306,8 @@
       .app-dialog-panel { padding: 15px; }
     }
 
-    .toolbar svg.icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .toolbar svg.icon { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    #mainToolbar :is(#prevPageBtn, #nextPageBtn, #deletePageBtn) { font-size: 24px; }
 
     #pickerWidget {
       position: fixed;
@@ -810,31 +807,17 @@
       gap: 7px;
     }
     .dropdown-container.show-sub .sub-menu { display: flex; }
-    .sub-menu button { background: #444; width: 48px; height: 48px; border-radius: 11px; justify-content: center; padding: 0; font-size: 16px; }
-    .sub-menu button.active { background: #007bff; }
+    .sub-menu button { background: transparent; width: 48px; height: 48px; border-radius: 11px; justify-content: center; padding: 0; font-size: 16px; }
+    .sub-menu button.active { background: transparent; color: #4dabf7; }
     #shapeSubMenu { max-height: calc(100vh - 24px); overflow-y: auto; }
     .dropdown-container.show-sub #shapeSubMenu { display: grid; grid-template-columns: repeat(2, 44px); gap: 6px; }
     #shapeSubMenu button { width: 44px; height: 44px; }
     #shapeSubMenu button.shape-wide { width: 100%; grid-column: 1 / -1; }
-    #shapeSubMenu svg.icon { width: 26px; height: 26px; }
-    #penSubMenu svg.icon, #eraserSubMenu svg.icon { width: 27px; height: 27px; }
+    #shapeSubMenu svg.icon { width: 34px; height: 34px; }
+    #penSubMenu svg.icon, #eraserSubMenu svg.icon { width: 36px; height: 36px; }
     #penSubMenu button, #eraserSubMenu button {
       position: relative;
-      isolation: isolate;
-      overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.07);
-      background: linear-gradient(145deg, #454d56, #323941);
-      box-shadow: 0 3px 7px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-      transition: background 0.18s ease, border-color 0.18s ease, transform 0.16s ease, box-shadow 0.18s ease;
-    }
-    #penSubMenu button::before, #eraserSubMenu button::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      border-radius: inherit;
-      background: linear-gradient(145deg, rgba(255, 255, 255, 0.07), transparent 58%);
-      pointer-events: none;
+      transition: transform 0.16s ease;
     }
     #penSubMenu button::after, #eraserSubMenu button::after {
       content: "";
@@ -848,19 +831,9 @@
       transform: translateX(-50%);
       transition: background 0.18s ease, box-shadow 0.18s ease;
     }
-    #penSubMenu button:hover:not(.active), #eraserSubMenu button:hover:not(.active) {
-      background: linear-gradient(145deg, #4d5761, #38414a);
-      border-color: rgba(255, 255, 255, 0.18);
-      box-shadow: 0 4px 9px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      transform: translateY(-1px);
-    }
+    #penSubMenu button:hover:not(.active), #eraserSubMenu button:hover:not(.active) { transform: translateY(-1px); }
     #penSubMenu button:active, #eraserSubMenu button:active { transform: scale(0.95); }
-    #penSubMenu button.active, #eraserSubMenu button.active {
-      background: linear-gradient(145deg, #246fae, #1d5488);
-      border-color: rgba(190, 215, 235, 0.48);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.17), 0 3px 8px rgba(0, 76, 148, 0.28);
-    }
-    #penSubMenu button.active::after, #eraserSubMenu button.active::after { background: #d7e2ec; box-shadow: 0 0 4px rgba(215, 226, 236, 0.38); }
+    #penSubMenu button.active::after, #eraserSubMenu button.active::after { background: #4dabf7; box-shadow: 0 0 4px rgba(77, 171, 247, 0.5); }
     #penSubMenu button:focus-visible, #eraserSubMenu button:focus-visible { outline: 2px solid #7899b8; outline-offset: 2px; }
     #penSubMenu svg.icon, #eraserSubMenu svg.icon { opacity: 0.9; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.32)); transition: filter 0.18s ease, transform 0.18s ease, opacity 0.18s ease; }
     #penSubMenu button:hover svg.icon, #eraserSubMenu button:hover svg.icon { opacity: 1; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4)); transform: scale(1.08); }
@@ -1151,8 +1124,8 @@
     .icon-dropdown-btn svg { width: 18px; height: 18px; fill: white; }
     .floating-menu { position: absolute; top: 38px; right: 0; background: white; border: 1px solid #ccc; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); display: none; padding: 6px; flex-direction: column; gap: 4px; min-width: 130px; }
     .floating-menu.show { display: flex; }
-    #objectMenu.opens-above { top: auto; bottom: 38px; }
-    #objectMenu.opens-left { right: auto; left: 0; }
+    .floating-menu.opens-above { top: auto; bottom: 38px; }
+    .floating-menu.opens-left { right: auto; left: 0; }
     .floating-menu button, .floating-menu div { background: transparent; border: none; padding: 9px 12px; text-align: left; font-size: 14px; cursor: pointer; color: #333; border-radius: 6px; white-space: nowrap; height: auto; width: 100%; }
     .floating-menu button:hover, .floating-menu button:active { background: #f0f0f0; color: #007bff; }
 
@@ -1262,8 +1235,7 @@
     .tw-digit-menu[hidden] { display: none; }
     .tw-digit-menu button { display: block; width: 36px; height: 28px; font-size: 22px; line-height: 28px; text-align: center; border-radius: 3px; color: #2b2b2b; }
     .tw-digit-menu button:hover, .tw-digit-menu button.current { background: linear-gradient(#bfe6fb, #6ec6f2); color: #7a2a24; outline: 1px solid #7ab6cf; }
-    .page-indicator { background: #444; color: #ffc107; padding: 4px 2px; border-radius: 5px; font-size: 10px; font-weight: bold; text-align: center; width: 46px; flex-shrink: 0; cursor: pointer; }
-    .page-indicator:hover { background: #555; }
+    .page-indicator { color: #ffc107; padding: 1px 2px; border-radius: 5px; font-size: 14px; font-weight: bold; text-align: center; width: 46px; flex-shrink: 0; cursor: pointer; }
     .page-navigation { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; touch-action: none; }
 
     #pageManagerDialog .app-dialog-panel { width: min(720px, 100%); }
@@ -1288,8 +1260,8 @@
     body.touch-mode { --toolbar-offset: 66px; }
     body.touch-mode .toolbar { width: calc(60px + env(safe-area-inset-right)); }
     body.touch-mode .toolbar button, body.touch-mode .toolbar label { width: 48px; height: 46px; min-height: 46px; }
-    body.touch-mode .toolbar svg.icon { width: 23px; height: 23px; }
-    body.touch-mode .page-indicator { width: 48px; padding: 12px 2px; font-size: 12px; }
+    body.touch-mode .toolbar svg.icon { width: 38px; height: 38px; }
+    body.touch-mode .page-indicator { width: 48px; padding: 9px 2px; font-size: 16px; }
 
     #mainToolbar, #toolbarSideToggle { transition: opacity 0.2s ease; }
     body.pen-writing #mainToolbar, body.pen-writing #toolbarSideToggle { opacity: 0; pointer-events: none; }
@@ -1326,6 +1298,11 @@
     #ghostSizeRange { flex: 1; height: 32px; cursor: pointer; touch-action: none; }
     #ghostSizePreview { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 6px; background: #333; }
     #ghostSizeDot { border-radius: 50%; background: #fff; }
+    #ghostSelectMenu { position: fixed; z-index: 1000; }
+    #ghostSelectMenu > .icon-dropdown-btn { padding: 0; }
+    #ghostSelectMenu label { display: flex; align-items: center; gap: 6px; padding: 4px 12px; color: #333; font-size: 14px; white-space: nowrap; }
+    #ghostSelectMenu input { width: 90px; cursor: pointer; touch-action: none; }
+    #ghostPasteMenu { position: fixed; right: auto; min-width: 104px; z-index: 1000; }
   </style>
 </head>
 <body>
@@ -1508,7 +1485,8 @@
     <div class="dropdown-container" id="colorDropdownContainer" data-toolbar-setting="color">
       <button id="colorBtn" title="顏色與粗細" aria-label="顏色與粗細">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 3a9 9 0 1 0 0 18c2 0 2-1.5 1.5-2.5S14 16 16 16h2c2 0 3-1.5 3-4 0-5-4-9-9-9z" fill="currentColor"/>
+          <!-- 白色外框讓黑色等深色調色盤在深色工具列上仍看得見 -->
+          <path d="M12 3a9 9 0 1 0 0 18c2 0 2-1.5 1.5-2.5S14 16 16 16h2c2 0 3-1.5 3-4 0-5-4-9-9-9z" fill="currentColor" stroke="#fff" stroke-width="1"/>
           <path d="M7.5 11h.01M10 7.5h.01M14.5 7.5h.01M17 11h.01" stroke="#fff" stroke-width="2.5"/>
         </svg>
       </button>
@@ -1654,10 +1632,10 @@
     </button>
 
     <button id="pickerBtn" data-toolbar-setting="picker" class="info" title="挑人" aria-label="挑人" aria-pressed="false">
-      <svg class="icon" viewBox="0 0 24 24">
-        <circle cx="12" cy="7" r="3.5"/>
-        <path d="M5.5 20v-1.5a6.5 6.5 0 0 1 13 0V20"/>
-        <path d="M3 8.5a2.5 2.5 0 1 1 2.5-2.5M21 8.5a2.5 2.5 0 1 0-2.5-2.5"/>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="5" r="3.5" stroke="#fff" stroke-width="1.6"/>
+        <path d="M3 22.5V17a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6v5.5z" stroke="#fff" stroke-width="1.6"/>
+        <path d="M9.9 15.2a2.1 2.1 0 1 1 3 1.9c-.6.3-.9.7-.9 1.4M12 20.3h.01" stroke="#fff" stroke-width="1.6"/>
       </svg>
     </button>
 
@@ -1854,7 +1832,7 @@
         <label><input type="checkbox" data-classroom-pref="minimalToolbar">只顯示筆、橡皮擦與換頁（已選班級時保留挑人）</label>
         <label><input type="checkbox" data-classroom-pref="startInClassMode">開啟白板時自動進入課堂模式</label>
         <p class="dialog-help">課堂模式會隱藏關閉、開檔、擷取、存檔、最小化與刪除頁面。按 Esc 或本按鈕即可結束。</p>
-        <p class="dialog-help">桌面版在課堂模式中可按工具列的滑鼠按鈕進入透明模式：畫面只留下淡淡的工具列。滑鼠鈕可直接操作電腦；筆、螢光筆可在桌面畫面上標註，切回滑鼠時筆跡會清除。調色盤鈕可調整筆色與粗細（使用橡皮擦時調整橡皮擦大小）。</p>
+        <p class="dialog-help">桌面版在課堂模式中可按工具列的滑鼠按鈕進入透明模式：畫面只留下淡淡的工具列。滑鼠鈕可直接操作電腦；筆、螢光筆可在桌面畫面上標註，切回滑鼠時筆跡會清除。選取工具可框選、移動、縮放、旋轉筆跡，並從藍色按鈕開啟物件選單。調色盤鈕可調整筆色與粗細（使用橡皮擦時調整橡皮擦大小）。</p>
       </section>
       <section class="page-manager-section classroom-options">
         <h3>觸控</h3>
@@ -1874,6 +1852,26 @@
 
   <div id="ghostLayer">
     <canvas id="ghostInk" hidden></canvas>
+    <div id="ghostSelectMenu" hidden>
+      <button type="button" class="icon-dropdown-btn" title="物件選單" aria-label="物件選單">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
+      </button>
+      <div class="floating-menu">
+        <button type="button" data-ghost-action="select">📌 選取</button>
+        <button type="button" data-ghost-action="copy">📋 複製</button>
+        <button type="button" data-ghost-action="cut">✂️ 剪下</button>
+        <button type="button" data-ghost-action="group">🔗 群組</button>
+        <button type="button" data-ghost-action="ungroup">解除群組</button>
+        <button type="button" data-ghost-action="front">⬆ 移至最上層</button>
+        <button type="button" data-ghost-action="back">⬇ 移至最下層</button>
+        <label>👁️ 透明度<input type="range" min="10" max="100" value="100" aria-label="透明度"></label>
+        <button type="button" data-ghost-action="lock">🔒 鎖定</button>
+        <button type="button" data-ghost-action="delete" style="color:red;">🗑️ 刪除</button>
+      </div>
+    </div>
+    <div id="ghostPasteMenu" class="floating-menu">
+      <button type="button">📥 貼上</button>
+    </div>
     <div id="ghostDock">
       <div id="ghostToolbar" role="toolbar" aria-label="透明模式工具列">
         <button type="button" class="active" data-ghost-tool="mouse" title="滑鼠（操作電腦）" aria-label="滑鼠">
@@ -4354,6 +4352,34 @@
       ctx.restore();
     }
 
+    // 白板與透明模式共用的選取框與控制點。
+    function drawSelectionFrame(context, bounds, rotationHandle, invS, showHandles) {
+      if (!showHandles) return;
+      context.save();
+      context.strokeStyle = '#007bff'; context.lineWidth = 2 * invS; context.setLineDash([4 * invS, 4 * invS]);
+      context.strokeRect(bounds.x, bounds.y, bounds.w, bounds.h);
+      context.setLineDash([]);
+
+      const rotX = rotationHandle.x, rotY = rotationHandle.y;
+      context.beginPath(); context.moveTo(rotX, bounds.y); context.lineTo(rotX, rotY);
+      context.lineWidth = 1.5 * invS; context.stroke();
+      context.fillStyle = '#28a745'; context.beginPath(); context.arc(rotX, rotY, 7 * invS, 0, Math.PI * 2); context.fill(); context.stroke();
+
+      const midX = bounds.x + bounds.w / 2, midY = bounds.y + bounds.h / 2;
+      const right = bounds.x + bounds.w, bottom = bounds.y + bounds.h;
+      context.fillStyle = '#ffffff'; context.lineWidth = 2 * invS;
+      [[midX, bounds.y, 14, 7], [midX, bottom, 14, 7], [bounds.x, midY, 7, 14], [right, midY, 7, 14]].forEach(([x, y, w, h]) => {
+        context.fillRect(x - w / 2 * invS, y - h / 2 * invS, w * invS, h * invS);
+        context.strokeRect(x - w / 2 * invS, y - h / 2 * invS, w * invS, h * invS);
+      });
+
+      const handleSize = 10 * invS;
+      context.fillStyle = '#ffc107';
+      context.fillRect(bounds.x - handleSize / 2, bottom - handleSize / 2, handleSize, handleSize);
+      context.strokeRect(bounds.x - handleSize / 2, bottom - handleSize / 2, handleSize, handleSize);
+      context.restore();
+    }
+
     function redraw() {
       if (hasLiveDrawingSnapshot && (currentPath || penPointerStreams.size > 0)) {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -4393,46 +4419,8 @@
           const invS = 1 / viewScale;
           const isRotating = interactionState === 'rotating';
           const showHandles = !isRotating && !hasLockedSelection();
-          ctx.save();
-          ctx.strokeStyle = '#007bff'; ctx.lineWidth = 2 * invS; ctx.setLineDash([4 * invS, 4 * invS]);
-          if (showHandles) {
-            ctx.strokeRect(groupBounds.x, groupBounds.y, groupBounds.w, groupBounds.h);
-          }
-
-          const handleSize = 10 * invS;
-          ctx.setLineDash([]);
-
           const rotationHandle = getRotationHandlePosition();
-          const rotX = rotationHandle.x, rotY = rotationHandle.y;
-          if (showHandles) {
-            ctx.beginPath(); ctx.moveTo(rotX, groupBounds.y); ctx.lineTo(rotX, rotY);
-            ctx.strokeStyle = '#007bff'; ctx.lineWidth = 1.5 * invS; ctx.stroke();
-            ctx.fillStyle = '#28a745'; ctx.beginPath(); ctx.arc(rotX, rotY, 7 * invS, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          }
-
-          if (showHandles) {
-            const nX = groupBounds.x + groupBounds.w / 2, nY = groupBounds.y;
-            const sX = groupBounds.x + groupBounds.w / 2, sY = groupBounds.y + groupBounds.h;
-            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#007bff'; ctx.lineWidth = 2 * invS;
-            ctx.fillRect(nX - 7 * invS, nY - 3.5 * invS, 14 * invS, 7 * invS);
-            ctx.strokeRect(nX - 7 * invS, nY - 3.5 * invS, 14 * invS, 7 * invS);
-            ctx.fillRect(sX - 7 * invS, sY - 3.5 * invS, 14 * invS, 7 * invS);
-            ctx.strokeRect(sX - 7 * invS, sY - 3.5 * invS, 14 * invS, 7 * invS);
-
-            const wX = groupBounds.x, wY = groupBounds.y + groupBounds.h / 2;
-            const eX = groupBounds.x + groupBounds.w, eY = groupBounds.y + groupBounds.h / 2;
-            ctx.fillRect(wX - 3.5 * invS, wY - 7 * invS, 7 * invS, 14 * invS);
-            ctx.strokeRect(wX - 3.5 * invS, wY - 7 * invS, 7 * invS, 14 * invS);
-            ctx.fillRect(eX - 3.5 * invS, eY - 7 * invS, 7 * invS, 14 * invS);
-            ctx.strokeRect(eX - 3.5 * invS, eY - 7 * invS, 7 * invS, 14 * invS);
-
-            const swX = groupBounds.x, swY = groupBounds.y + groupBounds.h;
-            ctx.fillStyle = '#ffc107'; ctx.strokeStyle = '#007bff'; ctx.lineWidth = 2 * invS;
-            ctx.fillRect(swX - handleSize/2, swY - handleSize/2, handleSize, handleSize);
-            ctx.strokeRect(swX - handleSize/2, swY - handleSize/2, handleSize, handleSize);
-          }
-
-          ctx.restore();
+          drawSelectionFrame(ctx, groupBounds, rotationHandle, invS, showHandles);
 
           if (isRotating) {
             topRightMenuWrapper.style.display = 'none';
@@ -4875,20 +4863,23 @@
       positionObjectMenu();
       updateLockMenuLabel();
     });
-    function positionObjectMenu() {
-      objectMenu.classList.remove('opens-above');
-      objectMenu.classList.remove('opens-left');
-      if (!objectMenu.classList.contains('show')) return;
+    function positionFloatingMenu(wrapper, menu) {
+      menu.classList.remove('opens-above');
+      menu.classList.remove('opens-left');
+      if (!menu.classList.contains('show')) return;
 
-      const wrapperRect = topRightMenuWrapper.getBoundingClientRect();
-      const menuRect = objectMenu.getBoundingClientRect();
+      const wrapperRect = wrapper.getBoundingClientRect();
+      const menuRect = menu.getBoundingClientRect();
       const spaceBelow = window.innerHeight - wrapperRect.bottom - 8;
       const spaceAbove = wrapperRect.top - 8;
       if (menuRect.bottom > window.innerHeight - 8 &&
           (spaceAbove >= menuRect.height || spaceAbove > spaceBelow)) {
-        objectMenu.classList.add('opens-above');
+        menu.classList.add('opens-above');
       }
-      if (menuRect.left < 8) objectMenu.classList.add('opens-left');
+      if (menuRect.left < 8) menu.classList.add('opens-left');
+    }
+    function positionObjectMenu() {
+      positionFloatingMenu(topRightMenuWrapper, objectMenu);
     }
     function updateLockMenuLabel() {
       const btn = document.getElementById('menuLock');
@@ -7760,29 +7751,22 @@
       return { x, y: groupBounds.y - 26 * invS };
     }
 
+    function hitTestBoundsHandle(pos, bounds, rotationHandle, invS) {
+      const near = (x, y, radius) => Math.hypot(pos.x - x, pos.y - y) < radius * invS;
+      const midX = bounds.x + bounds.w / 2, midY = bounds.y + bounds.h / 2;
+      const right = bounds.x + bounds.w, bottom = bounds.y + bounds.h;
+      if (near(rotationHandle.x, rotationHandle.y, 18)) return 'rotating';
+      if (near(bounds.x, bottom, 20)) return 'resizing-sw';
+      if (near(midX, bounds.y, 18)) return 'resizing-n';
+      if (near(midX, bottom, 18)) return 'resizing-s';
+      if (near(bounds.x, midY, 18)) return 'resizing-w';
+      if (near(right, midY, 18)) return 'resizing-e';
+      return null;
+    }
+
     function hitTestHandle(pos) {
       if (!groupBounds) return null;
-      const invS = 1 / viewScale;
-      const rotationHandle = getRotationHandlePosition();
-      const rotX = rotationHandle.x, rotY = rotationHandle.y;
-      if (Math.hypot(pos.x - rotX, pos.y - rotY) < 18 * invS) return 'rotating';
-
-      const swX = groupBounds.x, swY = groupBounds.y + groupBounds.h;
-      if (Math.hypot(pos.x - swX, pos.y - swY) < 20 * invS) return 'resizing-sw';
-
-      const nX = groupBounds.x + groupBounds.w / 2, nY = groupBounds.y;
-      if (Math.hypot(pos.x - nX, pos.y - nY) < 18 * invS) return 'resizing-n';
-
-      const sX = groupBounds.x + groupBounds.w / 2, sY = groupBounds.y + groupBounds.h;
-      if (Math.hypot(pos.x - sX, pos.y - sY) < 18 * invS) return 'resizing-s';
-
-      const wX = groupBounds.x, wY = groupBounds.y + groupBounds.h / 2;
-      if (Math.hypot(pos.x - wX, pos.y - wY) < 18 * invS) return 'resizing-w';
-
-      const eX = groupBounds.x + groupBounds.w, eY = groupBounds.y + groupBounds.h / 2;
-      if (Math.hypot(pos.x - eX, pos.y - eY) < 18 * invS) return 'resizing-e';
-
-      return null;
+      return hitTestBoundsHandle(pos, groupBounds, getRotationHandlePosition(), 1 / viewScale);
     }
 
     function hasLockedSelection() {
@@ -9235,6 +9219,18 @@
       let tool = 'mouse';
       let gesture = null;
       let busy = false;
+      const selectMenu = document.getElementById('ghostSelectMenu');
+      const selectList = selectMenu.querySelector('.floating-menu');
+      const opacityInput = selectMenu.querySelector('input');
+      const pasteMenu = document.getElementById('ghostPasteMenu');
+      const handleCursors = {
+        dragging: 'move', rotating: 'grab', 'resizing-sw': 'nesw-resize',
+        'resizing-n': 'ns-resize', 'resizing-s': 'ns-resize', 'resizing-w': 'ew-resize', 'resizing-e': 'ew-resize'
+      };
+      let selection = [];
+      let copied = [];
+      let pasteAt = null;
+      let pasteTimer = null;
 
       function renderInk() {
         const scale = window.devicePixelRatio || 1;
@@ -9243,7 +9239,7 @@
         inkContext.lineCap = 'round';
         inkContext.lineJoin = 'round';
         strokes.forEach(stroke => {
-          inkContext.globalAlpha = stroke.type === 'highlighter' ? 0.4 : 1;
+          inkContext.globalAlpha = (stroke.type === 'highlighter' ? 0.4 : 1) * (stroke.opacity ?? 1);
           inkContext.strokeStyle = stroke.color;
           inkContext.lineWidth = stroke.width;
           inkContext.beginPath();
@@ -9255,6 +9251,20 @@
           inkContext.globalAlpha = 1;
           drawEraserIndicator(inkContext, gesture.last, sizes.eraser, 1);
         }
+        inkContext.globalAlpha = 1;
+        if (gesture && gesture.mode === 'box') {
+          const { x, y, w, h } = gesture.box;
+          inkContext.save();
+          inkContext.strokeStyle = '#007bff'; inkContext.lineWidth = 1.5; inkContext.setLineDash([4, 4]);
+          inkContext.strokeRect(x, y, w, h);
+          inkContext.fillStyle = 'rgba(0, 123, 255, 0.08)'; inkContext.fillRect(x, y, w, h);
+          inkContext.restore();
+        } else if (selection.length) {
+          const bounds = boundsOf(selection);
+          const showHandles = !isLocked() && !(gesture && gesture.mode === 'rotating');
+          drawSelectionFrame(inkContext, bounds, rotationHandleOf(bounds), 1, showHandles);
+        }
+        updateSelectMenu();
       }
 
       function sizeInk() {
@@ -9292,10 +9302,189 @@
         });
       }
 
+      // 選取工具與白板相同：框選、移動、縮放、旋轉與物件選單。
+      function boundsOf(list) {
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        list.forEach(stroke => stroke.points.forEach(({ x, y }) => {
+          minX = Math.min(minX, x); minY = Math.min(minY, y);
+          maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+        }));
+        return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+      }
+      const rotationHandleOf = bounds => ({ x: bounds.x + bounds.w / 2, y: bounds.y - 26 });
+      const isLocked = () => selection.some(stroke => stroke.locked);
+      const withGroups = hits => {
+        const groupIds = new Set(hits.map(stroke => stroke.groupId).filter(Boolean));
+        return strokes.filter(stroke => hits.includes(stroke) || groupIds.has(stroke.groupId));
+      };
+      const copyOf = stroke => ({ ...stroke, points: stroke.points.map(point => ({ ...point })) });
+
+      function selectionHit(at) {
+        if (!selection.length || isLocked()) return null;
+        const bounds = boundsOf(selection);
+        const handle = hitTestBoundsHandle(at, bounds, rotationHandleOf(bounds), 1);
+        if (handle) return handle;
+        const inside = at.x >= bounds.x && at.x <= bounds.x + bounds.w && at.y >= bounds.y && at.y <= bounds.y + bounds.h;
+        return inside ? 'dragging' : null;
+      }
+
+      function beginSelection(at) {
+        gesture.start = at;
+        gesture.mode = selectionHit(at);
+        if (!gesture.mode) {
+          const hit = [...strokes].reverse().find(stroke => stroke.points.some(isNear(stroke, at, 10)));
+          selection = hit ? withGroups([hit]) : [];
+          if (hit) {
+            gesture.mode = isLocked() ? null : 'dragging';
+          } else {
+            gesture.mode = 'box';
+            gesture.box = { x: at.x, y: at.y, w: 0, h: 0 };
+            if (copied.length) {
+              pasteTimer = setTimeout(() => {
+                gesture = null;
+                renderInk();
+                showPasteMenu(at);
+              }, 500);
+            }
+          }
+        }
+        if (gesture.mode && gesture.mode !== 'box') {
+          gesture.bounds = boundsOf(selection);
+          gesture.originals = selection.map(stroke => ({ stroke, points: stroke.points, width: stroke.width }));
+        }
+      }
+
+      function transformSelection(at) {
+        const { mode, start, bounds, originals } = gesture;
+        const right = bounds.x + bounds.w;
+        const bottom = bounds.y + bounds.h;
+        let widthScale = 1;
+        let map;
+        if (mode === 'dragging') {
+          map = point => ({ x: point.x + at.x - start.x, y: point.y + at.y - start.y });
+        } else if (mode === 'rotating') {
+          const cx = bounds.x + bounds.w / 2;
+          const cy = bounds.y + bounds.h / 2;
+          const angle = Math.atan2(at.y - cy, at.x - cx) - Math.atan2(start.y - cy, start.x - cx);
+          const cos = Math.cos(angle), sin = Math.sin(angle);
+          map = point => ({
+            x: cx + (point.x - cx) * cos - (point.y - cy) * sin,
+            y: cy + (point.x - cx) * sin + (point.y - cy) * cos
+          });
+        } else {
+          const scale = (size, next) => size < 0.05 ? 1 : Math.max(12, next) / size;
+          let anchorX = bounds.x, anchorY = bounds.y, scaleX = 1, scaleY = 1;
+          if (mode === 'resizing-e') scaleX = scale(bounds.w, at.x - bounds.x);
+          if (mode === 'resizing-w' || mode === 'resizing-sw') { anchorX = right; scaleX = scale(bounds.w, right - at.x); }
+          if (mode === 'resizing-s' || mode === 'resizing-sw') scaleY = scale(bounds.h, at.y - bounds.y);
+          if (mode === 'resizing-n') { anchorY = bottom; scaleY = scale(bounds.h, bottom - at.y); }
+          if (mode === 'resizing-sw') widthScale = (scaleX + scaleY) / 2;
+          map = point => ({ x: anchorX + (point.x - anchorX) * scaleX, y: anchorY + (point.y - anchorY) * scaleY });
+        }
+        originals.forEach(({ stroke, points, width }) => {
+          stroke.points = points.map(map);
+          stroke.width = Math.max(0.1, width * widthScale);
+        });
+      }
+
+      function updateSelectMenu() {
+        selectMenu.hidden = !selection.length || Boolean(gesture && gesture.mode === 'rotating');
+        if (selectMenu.hidden) {
+          selectList.classList.remove('show');
+          return;
+        }
+        const bounds = boundsOf(selection);
+        const handle = rotationHandleOf(bounds);
+        const toolbar = document.getElementById('ghostToolbar').getBoundingClientRect();
+        const right = bounds.x + bounds.w;
+        const spots = [
+          [right - 17, bounds.y - 38],
+          [bounds.x - 60, bounds.y - 17],
+          [right + 26, bounds.y - 17],
+          [bounds.x - 60, bounds.y + bounds.h + 8]
+        ].map(([x, y]) => ({
+          left: Math.min(window.innerWidth - 42, Math.max(8, x)),
+          top: Math.min(window.innerHeight - 42, Math.max(8, y))
+        }));
+        // 選單按鈕不可蓋住工具列或旋轉控制點。
+        const spot = spots.find(({ left, top }) =>
+          (left >= toolbar.right || left + 34 <= toolbar.left || top >= toolbar.bottom || top + 34 <= toolbar.top) &&
+          Math.hypot(handle.x - Math.max(left, Math.min(handle.x, left + 34)), handle.y - Math.max(top, Math.min(handle.y, top + 34))) >= 18
+        ) || spots[0];
+        selectMenu.style.left = `${spot.left}px`;
+        selectMenu.style.top = `${spot.top}px`;
+      }
+
+      function showPasteMenu(at) {
+        pasteAt = at;
+        pasteMenu.style.left = `${Math.min(window.innerWidth - 110, Math.max(8, at.x))}px`;
+        pasteMenu.style.top = `${Math.min(window.innerHeight - 52, Math.max(8, at.y))}px`;
+        pasteMenu.classList.add('show');
+      }
+
+      pasteMenu.addEventListener('click', () => {
+        const origin = boundsOf(copied);
+        const groupIds = new Map();
+        selection = copied.map(source => {
+          if (source.groupId && !groupIds.has(source.groupId)) groupIds.set(source.groupId, `ghost-${Date.now()}-${groupIds.size}`);
+          return {
+            ...source,
+            groupId: groupIds.get(source.groupId) || null,
+            points: source.points.map(point => ({ x: point.x + pasteAt.x - origin.x, y: point.y + pasteAt.y - origin.y }))
+          };
+        });
+        strokes.push(...selection);
+        pasteMenu.classList.remove('show');
+        renderInk();
+      });
+
+      const selectionActions = {
+        select: () => {},
+        copy: () => { copied = selection.map(copyOf); },
+        cut: () => { selectionActions.copy(); selectionActions.delete(); },
+        delete: () => { strokes = strokes.filter(stroke => !selection.includes(stroke)); selection = []; },
+        group: () => {
+          const groupId = `ghost-${Date.now()}`;
+          selection.forEach(stroke => { stroke.groupId = groupId; });
+        },
+        ungroup: () => selection.forEach(stroke => { stroke.groupId = null; }),
+        front: () => { strokes = strokes.filter(stroke => !selection.includes(stroke)).concat(selection); },
+        back: () => { strokes = selection.concat(strokes.filter(stroke => !selection.includes(stroke))); },
+        lock: () => {
+          const locked = !isLocked();
+          selection.forEach(stroke => { stroke.locked = locked; });
+        }
+      };
+
+      selectMenu.querySelector('.icon-dropdown-btn').addEventListener('click', () => {
+        const action = name => selectList.querySelector(`[data-ghost-action="${name}"]`);
+        action('group').hidden = selection.length < 2;
+        action('ungroup').hidden = !selection.some(stroke => stroke.groupId);
+        action('lock').textContent = isLocked() ? '🔓 解鎖' : '🔒 鎖定';
+        opacityInput.value = Math.round((selection[0].opacity ?? 1) * 100);
+        selectList.classList.toggle('show');
+        positionFloatingMenu(selectMenu, selectList);
+      });
+      selectList.addEventListener('click', event => {
+        const button = event.target.closest('[data-ghost-action]');
+        if (!button) return;
+        selectList.classList.remove('show');
+        selectionActions[button.dataset.ghostAction]();
+        renderInk();
+      });
+      opacityInput.addEventListener('input', () => {
+        selection.forEach(stroke => { stroke.opacity = Number(opacityInput.value) / 100; });
+        renderInk();
+      });
+
       ink.addEventListener('pointerdown', event => {
-        if (busy || gesture || event.button !== 0) return;
-        palette.hidden = true;
+        if (busy || gesture) return;
         const at = { x: event.clientX, y: event.clientY };
+        selectList.classList.remove('show');
+        pasteMenu.classList.remove('show');
+        if (event.button === 2 && tool === 'select' && !selection.length && copied.length) showPasteMenu(at);
+        if (event.button !== 0) return;
+        palette.hidden = true;
         gesture = { id: event.pointerId, last: at, touch: event.pointerType !== 'mouse' };
         ink.setPointerCapture(event.pointerId);
         if (tool === 'pen' || tool === 'highlighter') {
@@ -9304,28 +9493,47 @@
         } else if (tool === 'eraser') {
           eraseAt(at);
         } else {
-          gesture.stroke = [...strokes].reverse().find(stroke => stroke.points.some(isNear(stroke, at, 10)));
+          beginSelection(at);
         }
         renderInk();
       });
       ink.addEventListener('pointermove', event => {
-        if (!gesture || event.pointerId !== gesture.id) return;
         const at = { x: event.clientX, y: event.clientY };
+        if (!gesture) {
+          if (tool === 'select') ink.style.cursor = handleCursors[selectionHit(at)] || 'default';
+          return;
+        }
+        if (event.pointerId !== gesture.id) return;
         if (tool === 'eraser') {
           interpolate(gesture.last, at).forEach(eraseAt);
-        } else if (tool === 'select' && gesture.stroke) {
-          const dx = at.x - gesture.last.x;
-          const dy = at.y - gesture.last.y;
-          gesture.stroke.points = gesture.stroke.points.map(point => ({ x: point.x + dx, y: point.y + dy }));
-          strokes = strokes.filter(stroke => stroke !== gesture.stroke).concat(gesture.stroke);
-        } else if (tool !== 'select') {
+        } else if (tool === 'select') {
+          const { mode, start } = gesture;
+          if (Math.hypot(at.x - start.x, at.y - start.y) > 6) clearTimeout(pasteTimer);
+          if (mode === 'box') {
+            gesture.box = { x: Math.min(start.x, at.x), y: Math.min(start.y, at.y), w: Math.abs(at.x - start.x), h: Math.abs(at.y - start.y) };
+          } else if (mode) {
+            transformSelection(at);
+          }
+        } else {
           gesture.stroke.points.push(...interpolate(gesture.last, at));
         }
         gesture.last = at;
         renderInk();
       });
+      ink.addEventListener('contextmenu', event => event.preventDefault());
       function endGesture(event) {
         if (!gesture || event.pointerId !== gesture.id) return;
+        clearTimeout(pasteTimer);
+        if (gesture.mode === 'box') {
+          const { x, y, w, h } = gesture.box;
+          selection = withGroups(strokes.filter(stroke => stroke.points.some(point =>
+            point.x >= x && point.x <= x + w && point.y >= y && point.y <= y + h)));
+        } else if (gesture.mode && gesture.mode.startsWith('resizing')) {
+          // 放大後點距會拉開，需重新補點才能繼續點選與擦除。
+          selection.forEach(stroke => {
+            stroke.points = [stroke.points[0], ...stroke.points.slice(1).flatMap((point, index) => interpolate(stroke.points[index], point))];
+          });
+        }
         gesture = null;
         renderInk();
       }
@@ -9351,10 +9559,11 @@
         // 游標圖示與白板的筆、橡皮擦相同。
         ink.className = next === 'pen' || next === 'highlighter' ? 'brush-cursor' : '';
         applyEraserCursor();
-        if (next === 'mouse') {
-          strokes = [];
-          renderInk();
-        }
+        selection = [];
+        clearTimeout(pasteTimer);
+        pasteMenu.classList.remove('show');
+        if (next === 'mouse') strokes = [];
+        renderInk();
       }
 
       async function setTool(next) {
@@ -9406,11 +9615,16 @@
       document.getElementById('ghostClearBtn').addEventListener('click', () => {
         palette.hidden = true;
         strokes = [];
+        selection = [];
         renderInk();
       });
 
       document.getElementById('ghostCaptureBtn').addEventListener('click', () => run(async () => {
         palette.hidden = true;
+        // 選取框不可一起被擷取。
+        selection = [];
+        pasteMenu.classList.remove('show');
+        renderInk();
         const image = new Image();
         image.src = await window.whiteboardCapture.captureScreen();
         await image.decode();
