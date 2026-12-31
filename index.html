@@ -61,11 +61,11 @@
     .toolbar {
       background: #333;
       color: white;
-      width: calc(52px + env(safe-area-inset-right));
-      padding: calc(6px + env(safe-area-inset-top)) calc(3px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) 3px;
+      width: calc(44px + env(safe-area-inset-right));
+      padding: calc(4px + env(safe-area-inset-top)) calc(3px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) 3px;
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 3px;
       align-items: center;
       position: fixed;
       top: calc(8px + env(safe-area-inset-top));
@@ -113,12 +113,12 @@
     }
     .toolbar button.active { background: #007bff; }
     /* 工具列按鈕去背，選取中的工具改以藍色圖示表示 */
-    #mainToolbar > button, #mainToolbar > div > button { background: transparent; }
+    #mainToolbar > button, #mainToolbar > div > button { background: transparent; width: 34px; height: 32px; min-height: 32px; }
     #mainToolbar > button.active, #mainToolbar > div > button.active { color: #4dabf7; }
     #mainToolbar > #closeBtn:hover { color: #ff6b6b; }
     body.toolbar-left #advancedPanel,
     body.toolbar-left .sub-menu {
-      left: calc(var(--toolbar-offset, 58px) + env(safe-area-inset-left));
+      left: calc(var(--toolbar-offset, 50px) + env(safe-area-inset-left));
       right: auto;
     }
     body.toolbar-left #advancedPanel { max-width: calc(100vw - 80px - env(safe-area-inset-left)); }
@@ -307,7 +307,8 @@
     }
 
     .toolbar svg.icon { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    #mainToolbar :is(#prevPageBtn, #nextPageBtn, #deletePageBtn) { font-size: 24px; }
+    #mainToolbar > button > svg.icon, #mainToolbar > div > button > svg.icon { width: 27px; height: 27px; }
+    #mainToolbar :is(#prevPageBtn, #nextPageBtn, #deletePageBtn) { font-size: 20px; }
 
     #pickerWidget {
       position: fixed;
@@ -754,7 +755,7 @@
     .advanced-panel {
       display: none;
       position: fixed;
-      right: calc(var(--toolbar-offset, 58px) + env(safe-area-inset-right));
+      right: calc(var(--toolbar-offset, 50px) + env(safe-area-inset-right));
       top: calc(140px + env(safe-area-inset-top));
       width: 240px;
       max-width: calc(100vw - 80px - env(safe-area-inset-right));
@@ -794,7 +795,7 @@
     .sub-menu {
       display: none;
       position: fixed;
-      right: calc(var(--toolbar-offset, 58px) + env(safe-area-inset-right));
+      right: calc(var(--toolbar-offset, 50px) + env(safe-area-inset-right));
       top: calc(110px + env(safe-area-inset-top));
       background: linear-gradient(155deg, rgba(44, 50, 57, 0.98), rgba(20, 25, 31, 0.98));
       border: 1px solid rgba(255, 255, 255, 0.1);
@@ -1235,8 +1236,8 @@
     .tw-digit-menu[hidden] { display: none; }
     .tw-digit-menu button { display: block; width: 36px; height: 28px; font-size: 22px; line-height: 28px; text-align: center; border-radius: 3px; color: #2b2b2b; }
     .tw-digit-menu button:hover, .tw-digit-menu button.current { background: linear-gradient(#bfe6fb, #6ec6f2); color: #7a2a24; outline: 1px solid #7ab6cf; }
-    .page-indicator { color: #ffc107; padding: 1px 2px; border-radius: 5px; font-size: 14px; font-weight: bold; text-align: center; width: 46px; flex-shrink: 0; cursor: pointer; }
-    .page-navigation { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; touch-action: none; }
+    .page-indicator { color: #ffc107; padding: 1px 2px; border-radius: 5px; font-size: 13px; font-weight: bold; text-align: center; width: 38px; flex-shrink: 0; cursor: pointer; }
+    .page-navigation { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; touch-action: none; }
 
     #pageManagerDialog .app-dialog-panel { width: min(720px, 100%); }
     #pageManagerDialog .app-dialog-panel > * { flex-shrink: 0; }
@@ -1257,11 +1258,13 @@
     .classroom-options select { max-width: 100%; padding: 8px; border: 1px solid #68737e; border-radius: 6px; background: #20252a; color: #fff; }
     .app-dialog #classModeToggle { min-height: 46px; background: #1674c4; font-size: 16px; }
 
-    body.touch-mode { --toolbar-offset: 66px; }
-    body.touch-mode .toolbar { width: calc(60px + env(safe-area-inset-right)); }
+    body.touch-mode { --toolbar-offset: 58px; }
+    body.touch-mode .toolbar { width: calc(52px + env(safe-area-inset-right)); }
     body.touch-mode .toolbar button, body.touch-mode .toolbar label { width: 48px; height: 46px; min-height: 46px; }
     body.touch-mode .toolbar svg.icon { width: 38px; height: 38px; }
-    body.touch-mode .page-indicator { width: 48px; padding: 9px 2px; font-size: 16px; }
+    body.touch-mode #mainToolbar > button, body.touch-mode #mainToolbar > div > button { width: 42px; height: 40px; min-height: 40px; }
+    body.touch-mode #mainToolbar > button > svg.icon, body.touch-mode #mainToolbar > div > button > svg.icon { width: 32px; height: 32px; }
+    body.touch-mode .page-indicator { width: 42px; padding: 7px 2px; font-size: 14px; }
 
     #mainToolbar, #toolbarSideToggle { transition: opacity 0.2s ease; }
     body.pen-writing #mainToolbar, body.pen-writing #toolbarSideToggle { opacity: 0; pointer-events: none; }
