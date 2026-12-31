@@ -40,6 +40,8 @@ const MINI_MAX_HEIGHT = 240;
 const GHOST_WIDTH = 44;
 // 必須大於 MINI_MAX_HEIGHT，透明工具列才不會被當成迷你面板。
 const GHOST_HEIGHT = 424;
+// 全螢幕書寫時的透明度需低於 100%，後方的 Chrome／Edge 才不會判定被完全遮住而停止繪製。
+const GHOST_DRAW_OPACITY = 0.99;
 const SPLASH_AREA_RATIO = 2 / 9;
 const SPLASH_IMAGE_ASPECT = 1334 / 744;
 const SPLASH_MARGIN = 48;
@@ -497,7 +499,8 @@ async function setGhostBounds(win, bounds, layout) {
     win.setBounds(bounds);
     await waitForPaint(win);
   } finally {
-    if (!win.isDestroyed()) win.setOpacity(1);
+    // 有 layout 代表全螢幕書寫中
+    if (!win.isDestroyed()) win.setOpacity(layout ? GHOST_DRAW_OPACITY : 1);
   }
 }
 
