@@ -815,15 +815,20 @@
     #shapeSubMenu button { width: 44px; height: 44px; }
     #shapeSubMenu button.shape-wide { width: 100%; grid-column: 1 / -1; }
     #shapeSubMenu svg.icon { width: 34px; height: 34px; }
-    #penSubMenu svg.icon, #eraserSubMenu svg.icon { width: 36px; height: 36px; }
+    #penSubMenu, #eraserSubMenu { padding: 6px; gap: 4px; border-radius: 12px; }
+    #penSubMenu svg.icon, #eraserSubMenu svg.icon { width: 30px; height: 30px; }
     #penSubMenu button, #eraserSubMenu button {
+      width: 40px;
+      height: 40px;
+      min-height: 40px;
+      border-radius: 9px;
       position: relative;
       transition: transform 0.16s ease;
     }
     #penSubMenu button::after, #eraserSubMenu button::after {
       content: "";
       position: absolute;
-      bottom: 4px;
+      bottom: 2px;
       left: 50%;
       width: 4px;
       height: 4px;
@@ -1265,6 +1270,8 @@
     body.touch-mode #mainToolbar > button, body.touch-mode #mainToolbar > div > button { width: 42px; height: 40px; min-height: 40px; }
     body.touch-mode #mainToolbar > button > svg.icon, body.touch-mode #mainToolbar > div > button > svg.icon { width: 32px; height: 32px; }
     body.touch-mode .page-indicator { width: 42px; padding: 7px 2px; font-size: 14px; }
+    body.touch-mode #penSubMenu button, body.touch-mode #eraserSubMenu button { width: 42px; height: 42px; min-height: 42px; }
+    body.touch-mode #penSubMenu svg.icon, body.touch-mode #eraserSubMenu svg.icon { width: 32px; height: 32px; }
 
     #mainToolbar, #toolbarSideToggle { transition: opacity 0.2s ease; }
     body.pen-writing #mainToolbar, body.pen-writing #toolbarSideToggle { opacity: 0; pointer-events: none; }
