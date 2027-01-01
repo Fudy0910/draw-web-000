@@ -45,6 +45,16 @@ contextBridge.exposeInMainWorld('whiteboardApp', {
   },
   saveWhiteboardFile: content => ipcRenderer.invoke('file:save-whiteboard', content),
   convertOfficeToPdf: (name, data) => ipcRenderer.invoke('file:convert-office-to-pdf', name, data),
+  getUpdateState: () => ipcRenderer.invoke('app:get-update-state'),
+  checkForUpdate: () => ipcRenderer.invoke('app:check-update'),
+  pickUpdateZip: () => ipcRenderer.invoke('app:pick-update-zip'),
+  cancelUpdate: () => ipcRenderer.invoke('app:cancel-update'),
+  installUpdate: () => ipcRenderer.invoke('app:install-update'),
+  onUpdateState: callback => {
+    const listener = (_event, state) => callback(state);
+    ipcRenderer.on('app:update-state', listener);
+    return () => ipcRenderer.removeListener('app:update-state', listener);
+  },
   getToolbarSettings: () => ipcRenderer.invoke('app:get-toolbar-settings'),
   saveToolbarSettings: settings => ipcRenderer.invoke('app:save-toolbar-settings', settings),
   getZhuyinDictionary: () => ipcRenderer.invoke('app:get-zhuyin-dictionary'),

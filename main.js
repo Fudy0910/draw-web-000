@@ -6,6 +6,7 @@ const fs = require('fs/promises');
 const { promisify } = require('util');
 const { gunzip } = require('zlib');
 const packageMetadata = require('./package.json');
+const registerUpdater = require('./updater');
 const gunzipAsync = promisify(gunzip);
 
 let mainWindow = null;
@@ -1681,6 +1682,12 @@ function createWindow(showOnReady = true) {
     return { action: 'deny' };
   });
 }
+
+registerUpdater({
+  getSettingsWindow: () => settingsWindow,
+  openSettings: openSettingsWindow,
+  killProcessTree
+});
 
 if (hasSingleInstanceLock) {
   app.on('before-quit', () => {

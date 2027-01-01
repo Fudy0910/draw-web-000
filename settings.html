@@ -100,6 +100,9 @@
     #pickerSettingsStatus { min-height: 20px; color: #cbd2d9; font-size: 13px; }
     .settings-row-icon { display: inline-flex; vertical-align: middle; margin-left: 8px; color: #cbd2d9; font-size: 16px; line-height: 1; }
     .settings-row-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .update-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    #updateStatus { min-height: 20px; overflow-wrap: anywhere; }
+    #updateLog { max-height: 260px; overflow: auto; margin: 0; padding: 10px; border-radius: 7px; background: #14171a; color: #cbd2d9; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
     .page-thumbnail { cursor: zoom-in; }
     #pagePreview {
       position: fixed;
@@ -148,6 +151,7 @@
       <button class="settings-tab" type="button" data-panel="pagePanel" aria-selected="false">頁面設定</button>
       <button class="settings-tab" type="button" data-panel="appearancePanel" aria-selected="false">白板外觀</button>
       <button class="settings-tab" type="button" data-panel="pickerPanel" aria-selected="false">挑人設定</button>
+      <button class="settings-tab" type="button" data-panel="updatePanel" aria-selected="false">版本同步</button>
     </nav>
     <section id="toolbarPanel">
       <div class="profile-tabs" role="group" aria-label="工具列種類">
@@ -213,6 +217,18 @@
         <div id="pickerMemberList" class="picker-member-list"></div>
       </div>
       <p id="pickerSettingsStatus" role="status" aria-live="polite"></p>
+    </section>
+    <section id="updatePanel" hidden>
+      <p>連線到 github.com 檢查是否有新版本。有新版本時會開啟網站，下載 ZIP 後自動執行 build.bat，並以新版取代目前版本。</p>
+      <p id="updateVersion"></p>
+      <div class="update-actions">
+        <button id="updateCheckBtn" type="button">檢查更新</button>
+        <button id="updatePickBtn" type="button" hidden>選擇已下載的 ZIP…</button>
+        <button id="updateCancelBtn" type="button" hidden>取消</button>
+        <button id="updateInstallBtn" type="button" hidden>立即安裝</button>
+      </div>
+      <p id="updateStatus" role="status" aria-live="polite"></p>
+      <pre id="updateLog" hidden></pre>
     </section>
   </main>
   <div id="pagePreview" hidden>
@@ -875,9 +891,48 @@
         document.getElementById('pagePanel').hidden = !showPages;
         document.getElementById('appearancePanel').hidden = activePanel !== 'appearancePanel';
         document.getElementById('pickerPanel').hidden = activePanel !== 'pickerPanel';
+        document.getElementById('updatePanel').hidden = activePanel !== 'updatePanel';
         if (showPages && !pageOverview) loadPages();
       });
     });
+
+    const updateButtons = {
+      checkForUpdate: document.getElementById('updateCheckBtn'),
+      pickUpdateZip: document.getElementById('updatePickBtn'),
+      cancelUpdate: document.getElementById('updateCancelBtn'),
+      installUpdate: document.getElementById('updateInstallBtn')
+    };
+    const updateStatus = document.getElementById('updateStatus');
+    const updateLog = document.getElementById('updateLog');
+
+    function renderUpdate(state) {
+      if (!state) return;
+      const commit = state.commit ? `（${state.commit}）` : '';
+      document.getElementById('updateVersion').textContent = `目前版本：v${state.version}${commit}`;
+      updateStatus.textContent = state.message;
+      updateButtons.checkForUpdate.disabled = ['checking', 'building', 'installing'].includes(state.phase);
+      updateButtons.pickUpdateZip.hidden = state.phase !== 'waiting';
+      updateButtons.cancelUpdate.hidden = !['waiting', 'building'].includes(state.phase);
+      updateButtons.installUpdate.hidden = state.phase !== 'ready';
+      updateLog.hidden = !state.log;
+      updateLog.textContent = state.log;
+      updateLog.scrollTop = updateLog.scrollHeight;
+    }
+
+    async function runUpdateAction(action) {
+      try {
+        renderUpdate(await window.whiteboardApp[action]());
+      } catch (error) {
+        console.error('版本同步失敗。', error);
+        updateStatus.textContent = `版本同步失敗：${error.message || '請稍後再試。'}`;
+      }
+    }
+
+    Object.entries(updateButtons).forEach(([action, button]) => {
+      button.addEventListener('click', () => runUpdateAction(action));
+    });
+    window.whiteboardApp.onUpdateState(renderUpdate);
+    runUpdateAction('getUpdateState');
 
     function isPagePreviewOpen() {
       return !pagePreview.hidden;
