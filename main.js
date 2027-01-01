@@ -38,7 +38,7 @@ const MINI_MARGIN = 12;
 const MINI_PRESENTATION_HEIGHT = 210;
 const MINI_MAX_HEIGHT = 240;
 const GHOST_WIDTH = 44;
-// 必須大於 MINI_MAX_HEIGHT，透明工具列才不會被當成迷你面板。
+// 透明工具列全部按鈕顯示時的高度；實際高度依工具列設定由白板頁面提供。
 const GHOST_HEIGHT = 424;
 // 全螢幕書寫時的透明度需低於 100%，後方的 Chrome／Edge 才不會判定被完全遮住而停止繪製。
 const GHOST_DRAW_OPACITY = 0.99;
@@ -166,6 +166,9 @@ const toolbarSettingIds = [
   'openFile', 'screenshot', 'timer', 'picker', 'classroom', 'pageNavigation', 'newPage', 'deletePage', 'clear',
   'save', 'minimize'
 ];
+const ghostToolbarIds = [
+  'mouse', 'select', 'pen', 'highlighter', 'eraser', 'color', 'capture', 'clear', 'settings', 'exit'
+];
 
 if (!hasSingleInstanceLock) {
   app.quit();
@@ -222,6 +225,8 @@ async function openFilesFromPaths(filePaths) {
 
 function isMiniWindow(win) {
   if (!win || win.isDestroyed() || !win.isVisible()) return false;
+  // 透明工具列按鈕較少時也很矮小，不可當成迷你面板。
+  if (ghostModeActive && win === mainWindow) return false;
   const bounds = win.getBounds();
   return bounds.width <= 200 && bounds.height <= MINI_MAX_HEIGHT;
 }
@@ -515,12 +520,7 @@ async function setGhostDrawing(win, drawing) {
   }
   ghostToolbarBounds = win.getBounds();
   const display = screen.getDisplayMatching(ghostToolbarBounds).bounds;
-  await setGhostBounds(win, display, {
-    x: ghostToolbarBounds.x - display.x,
-    y: ghostToolbarBounds.y - display.y,
-    width: ghostToolbarBounds.width,
-    height: ghostToolbarBounds.height
-  });
+  await setGhostBounds(win, display, ghostLayoutFor(ghostToolbarBounds));
 }
 
 function leaveGhostMode(win) {
@@ -540,18 +540,25 @@ function getGhostWindow(event) {
   return ghostModeActive && win && win === mainWindow && !win.isDestroyed() ? win : null;
 }
 
-ipcMain.handle('app:enter-ghost', async (event, onLeft) => {
+// 透明工具列固定在螢幕側邊並垂直置中。
+function ghostBoundsAt(x, workArea, toolbarHeight) {
+  const height = Math.min(Math.round(toolbarHeight) || GHOST_HEIGHT, workArea.height);
+  return { x, y: workArea.y + Math.round((workArea.height - height) / 2), width: GHOST_WIDTH, height };
+}
+
+// 全螢幕書寫中時，以相對於螢幕的位置告知頁面工具列應放在哪裡。
+function ghostLayoutFor(bounds) {
+  const display = screen.getDisplayMatching(bounds).bounds;
+  return { x: bounds.x - display.x, y: bounds.y - display.y, width: bounds.width, height: bounds.height };
+}
+
+ipcMain.handle('app:enter-ghost', async (event, onLeft, toolbarHeight) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (process.platform !== 'win32' || !win || win !== mainWindow || win.isDestroyed() || ghostModeActive) return false;
 
   const { workArea } = screen.getDisplayMatching(win.getBounds());
-  const height = Math.min(GHOST_HEIGHT, workArea.height);
-  const bounds = {
-    x: onLeft ? workArea.x : workArea.x + workArea.width - GHOST_WIDTH,
-    y: workArea.y + Math.round((workArea.height - height) / 2),
-    width: GHOST_WIDTH,
-    height
-  };
+  const x = onLeft ? workArea.x : workArea.x + workArea.width - GHOST_WIDTH;
+  const bounds = ghostBoundsAt(x, workArea, toolbarHeight);
   ghostModeActive = true;
 
   win.setOpacity(0);
@@ -577,6 +584,20 @@ ipcMain.handle('app:enter-ghost', async (event, onLeft) => {
 ipcMain.handle('app:ghost-draw', async (event, drawing) => {
   const win = getGhostWindow(event);
   if (win) await setGhostDrawing(win, Boolean(drawing));
+});
+
+ipcMain.handle('app:ghost-resize', (event, toolbarHeight) => {
+  const win = getGhostWindow(event);
+  if (!win) return;
+  const current = ghostToolbarBounds || win.getBounds();
+  const { workArea } = screen.getDisplayMatching(current);
+  const bounds = ghostBoundsAt(current.x, workArea, toolbarHeight);
+  if (!ghostToolbarBounds) {
+    win.setBounds(bounds);
+    return;
+  }
+  ghostToolbarBounds = bounds;
+  win.webContents.send('app:ghost-layout', ghostLayoutFor(bounds));
 });
 
 ipcMain.handle('app:open-settings', event => {
@@ -789,7 +810,8 @@ function openSettingsWindow() {
     restoreMiniAfterSettings = false;
     restoreMiniBounds = null;
   });
-  win.loadFile(path.join(__dirname, 'settings.html'));
+  // 從透明模式開啟時，直接顯示透明模式工具列設定。
+  win.loadFile(path.join(__dirname, 'settings.html'), ghostModeActive ? { query: { toolbar: 'ghost' } } : {});
 }
 
 function createTray() {
@@ -809,30 +831,38 @@ function createTray() {
   tray.on('click', openSettingsWindow);
 }
 
-function normalizeToolbarSettings(settings) {
+function normalizeToolbarProfile(settings, toolIds) {
   if (!settings || !Array.isArray(settings.order) || !Array.isArray(settings.hidden)) {
     throw new Error('工具列設定格式無效。');
   }
-  const validIds = new Set(toolbarSettingIds);
+  const validIds = new Set(toolIds);
   const hidden = settings.hidden;
   // 舊版設定檔可能缺少後來新增的工具，補在預設順序中前一個工具之後
   const order = settings.order.slice();
-  toolbarSettingIds.forEach((id, index) => {
+  toolIds.forEach((id, index) => {
     if (order.includes(id)) return;
-    const previousId = toolbarSettingIds.slice(0, index).reverse().find(item => order.includes(item));
+    const previousId = toolIds.slice(0, index).reverse().find(item => order.includes(item));
     const insertIndex = previousId ? order.indexOf(previousId) + 1 : order.length;
     order.splice(insertIndex, 0, id);
   });
   if (
-    order.length !== toolbarSettingIds.length ||
+    order.length !== toolIds.length ||
     order.some(id => !validIds.has(id)) ||
-    new Set(order).size !== toolbarSettingIds.length ||
+    new Set(order).size !== toolIds.length ||
     hidden.some(id => !validIds.has(id)) ||
     new Set(hidden).size !== hidden.length
   ) {
     throw new Error('工具列設定包含無效或重複的工具。');
   }
-  return { version: 1, order: order.slice(), hidden: hidden.slice() };
+  return { order, hidden: hidden.slice() };
+}
+
+function normalizeToolbarSettings(settings) {
+  const normalized = { version: 1, ...normalizeToolbarProfile(settings, toolbarSettingIds) };
+  // 課堂與透明模式工具列未自訂前不寫入，沿用各自的預設。
+  if (settings.classroom) normalized.classroom = normalizeToolbarProfile(settings.classroom, toolbarSettingIds);
+  if (settings.ghost) normalized.ghost = normalizeToolbarProfile(settings.ghost, ghostToolbarIds);
+  return normalized;
 }
 
 ipcMain.handle('app:get-toolbar-settings', async () => {
@@ -1612,7 +1642,7 @@ function createWindow(showOnReady = true) {
   });
   let backgroundCheckTimer = null;
   win.on('move', () => {
-    if (win.isDestroyed()) return;
+    if (win.isDestroyed() || ghostModeActive) return;
     const bounds = win.getBounds();
     if (bounds.width > 200 || bounds.height > MINI_MAX_HEIGHT) return;
 

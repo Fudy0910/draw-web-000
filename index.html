@@ -1277,7 +1277,6 @@
     body.pen-writing #mainToolbar, body.pen-writing #toolbarSideToggle { opacity: 0; pointer-events: none; }
     body.pen-writing #mainToolbar * { pointer-events: none; }
 
-    body.class-mode #mainToolbar > :is([data-toolbar-setting="close"], [data-toolbar-setting="openFile"], [data-toolbar-setting="screenshot"], [data-toolbar-setting="save"], [data-toolbar-setting="minimize"], [data-toolbar-setting="deletePage"]),
     body.class-mode.class-minimal #mainToolbar > :not([data-toolbar-setting="pen"], [data-toolbar-setting="eraser"], [data-toolbar-setting="pageNavigation"], [data-toolbar-setting="classroom"]),
     body.class-mode :is(.page-range-section, .page-delete) { display: none !important; }
     /* 課堂模式中此按鈕是觸控裝置唯一的結束入口，即使在設定中隱藏也要顯示 */
@@ -1298,6 +1297,7 @@
     #ghostToolbar::-webkit-scrollbar { display: none; }
     #ghostToolbar:is(:hover, :active) { opacity: 0.95; }
     #ghostToolbar button { display: flex; align-items: center; justify-content: center; flex-shrink: 0; height: 40px; padding: 0; border: none; border-radius: 6px; background: transparent; color: #fff; cursor: pointer; }
+    #ghostToolbar button[hidden] { display: none; }
     #ghostToolbar button.active { background: rgba(255, 255, 255, 0.45); }
     #ghostToolbar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     #ghostPalette { position: absolute; right: 100%; display: flex; flex-direction: column; gap: 6px; margin: 0 6px; padding: 6px; border-radius: 8px; background: #4a5058; pointer-events: auto; }
@@ -1841,7 +1841,8 @@
         <p class="dialog-help">班級與學生請在「設定 → 挑人設定」建立。</p>
         <label><input type="checkbox" data-classroom-pref="minimalToolbar">只顯示筆、橡皮擦與換頁（已選班級時保留挑人）</label>
         <label><input type="checkbox" data-classroom-pref="startInClassMode">開啟白板時自動進入課堂模式</label>
-        <p class="dialog-help">課堂模式會隱藏關閉、開檔、擷取、存檔、最小化與刪除頁面。按 Esc 或本按鈕即可結束。</p>
+        <p class="dialog-help">課堂模式預設隱藏關閉、開檔、擷取、存檔、最小化與刪除頁面。按 Esc 或本按鈕即可結束。</p>
+        <p class="dialog-help">桌面版可在「系統設定 → 工具列」分別設定課堂模式與透明模式工具列。</p>
         <p class="dialog-help">桌面版在課堂模式中可按工具列的滑鼠按鈕進入透明模式：畫面只留下淡淡的工具列。滑鼠鈕可直接操作電腦；筆、螢光筆可在桌面畫面上標註，切回滑鼠時筆跡會清除。選取工具可框選、移動、縮放、旋轉筆跡，並從藍色按鈕開啟物件選單。調色盤鈕可調整筆色與粗細（使用橡皮擦時調整橡皮擦大小）。</p>
       </section>
       <section class="page-manager-section classroom-options">
@@ -1884,34 +1885,34 @@
     </div>
     <div id="ghostDock">
       <div id="ghostToolbar" role="toolbar" aria-label="透明模式工具列">
-        <button type="button" class="active" data-ghost-tool="mouse" title="滑鼠（操作電腦）" aria-label="滑鼠">
+        <button type="button" class="active" data-ghost-setting="mouse" data-ghost-tool="mouse" title="滑鼠（操作電腦）" aria-label="滑鼠">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 3v7M6 10h12"/></svg>
         </button>
-        <button type="button" data-ghost-tool="select" title="選取（拖曳移動筆跡）" aria-label="選取">
+        <button type="button" data-ghost-setting="select" data-ghost-tool="select" title="選取（拖曳移動筆跡）" aria-label="選取">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l12 10-6 .5 3 6-3 1.5-3-6-3 3.5z"/></svg>
         </button>
-        <button type="button" data-ghost-tool="pen" title="筆" aria-label="筆">
+        <button type="button" data-ghost-setting="pen" data-ghost-tool="pen" title="筆" aria-label="筆">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg>
         </button>
-        <button type="button" data-ghost-tool="highlighter" title="螢光筆" aria-label="螢光筆">
+        <button type="button" data-ghost-setting="highlighter" data-ghost-tool="highlighter" title="螢光筆" aria-label="螢光筆">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l6-7 5 5-7 6zM9 11l4 4-3 2-3-3zM7 14l-3 5h4l2-2M13 21h8"/></svg>
         </button>
-        <button type="button" data-ghost-tool="eraser" title="橡皮擦" aria-label="橡皮擦">
+        <button type="button" data-ghost-setting="eraser" data-ghost-tool="eraser" title="橡皮擦" aria-label="橡皮擦">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15l9-10 7 7-8 8H9zM8 11l7 7M12 20h9"/></svg>
         </button>
-        <button type="button" id="ghostColorBtn" title="顏色與粗細" aria-label="顏色與粗細">
+        <button type="button" id="ghostColorBtn" data-ghost-setting="color" title="顏色與粗細" aria-label="顏色與粗細">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c2 0 2-1.5 1.5-2.5S14 16 16 16h2c2 0 3-1.5 3-4 0-5-4-9-9-9z" fill="currentColor"/><path d="M7.5 11h.01M10 7.5h.01M14.5 7.5h.01M17 11h.01" stroke="#fff" stroke-width="2.5"/></svg>
         </button>
-        <button type="button" id="ghostCaptureBtn" title="擷取畫面到白板" aria-label="擷取畫面">
+        <button type="button" id="ghostCaptureBtn" data-ghost-setting="capture" title="擷取畫面到白板" aria-label="擷取畫面">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>
         </button>
-        <button type="button" id="ghostClearBtn" title="清除筆跡" aria-label="清除筆跡">
+        <button type="button" id="ghostClearBtn" data-ghost-setting="clear" title="清除筆跡" aria-label="清除筆跡">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>
         </button>
-        <button type="button" id="ghostSettingsBtn" title="系統設定" aria-label="系統設定">
+        <button type="button" id="ghostSettingsBtn" data-ghost-setting="settings" title="系統設定" aria-label="系統設定">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M10.3 3h3.4l.5 2.6 1.6.9 2.5-.9 1.7 3-2 1.7v1.8l2 1.7-1.7 3-2.5-.9-1.6.9-.5 2.6h-3.4l-.5-2.6-1.6-.9-2.5.9-1.7-3 2-1.7v-1.8l-2-1.7 1.7-3 2.5.9 1.6-.9z"/></svg>
         </button>
-        <button type="button" id="ghostExitBtn" title="返回白板" aria-label="返回白板">
+        <button type="button" id="ghostExitBtn" data-ghost-setting="exit" title="返回白板" aria-label="返回白板">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="1"/><path d="M8 21h8M12 17v4M14 8l-3 2.5 3 2.5M11 10.5h6"/></svg>
         </button>
       </div>
@@ -2223,17 +2224,33 @@
     const toolbarSettingElements = Array.from(mainToolbar.children)
       .filter(element => element.dataset.toolbarSetting);
     const toolbarSettingIds = toolbarSettingElements.map(element => element.dataset.toolbarSetting);
-    const toolbarSettings = { order: toolbarSettingIds.slice(), hidden: [] };
+    // 課堂模式未另外設定時沿用白板工具列，並隱藏容易誤觸的按鈕。
+    const CLASSROOM_DEFAULT_HIDDEN = ['close', 'openFile', 'screenshot', 'save', 'minimize', 'deletePage'];
+    const toolbarSettings = { order: toolbarSettingIds.slice(), hidden: [], classroom: null };
+    let applyGhostToolbarSettings = () => {};
+    function normalizeToolbarProfile(profile, ids) {
+      const validOrder = profile.order.filter((id, index) =>
+        ids.includes(id) && profile.order.indexOf(id) === index
+      );
+      return {
+        order: validOrder.concat(ids.filter(id => !validOrder.includes(id))),
+        hidden: profile.hidden.filter(id => ids.includes(id))
+      };
+    }
     function applyToolbarSettings(settings) {
       if (settings) {
-        const validOrder = settings.order.filter((id, index) =>
-          toolbarSettingIds.includes(id) && settings.order.indexOf(id) === index
-        );
-        toolbarSettings.order = validOrder.concat(toolbarSettingIds.filter(id => !validOrder.includes(id)));
-        toolbarSettings.hidden = settings.hidden.filter(id => toolbarSettingIds.includes(id));
+        Object.assign(toolbarSettings, normalizeToolbarProfile(settings, toolbarSettingIds));
+        toolbarSettings.classroom = settings.classroom
+          ? normalizeToolbarProfile(settings.classroom, toolbarSettingIds)
+          : null;
+        applyGhostToolbarSettings(settings.ghost);
       }
-      const hiddenSettings = new Set(toolbarSettings.hidden);
-      toolbarSettings.order.forEach(id => {
+      const profile = !document.body.classList.contains('class-mode')
+        ? toolbarSettings
+        : toolbarSettings.classroom ||
+          { order: toolbarSettings.order, hidden: toolbarSettings.hidden.concat(CLASSROOM_DEFAULT_HIDDEN) };
+      const hiddenSettings = new Set(profile.hidden);
+      profile.order.forEach(id => {
         const element = toolbarSettingElements.find(item => item.dataset.toolbarSetting === id);
         if (!element) return;
         mainToolbar.appendChild(element);
@@ -9061,6 +9078,7 @@
 
       function setClassMode(enabled) {
         document.body.classList.toggle('class-mode', enabled);
+        applyToolbarSettings();
         classModeToggle.textContent = enabled ? '結束課堂模式' : '進入課堂模式';
       }
 
@@ -9601,7 +9619,12 @@
 
       colorBtn.addEventListener('click', () => run(async () => {
         const open = palette.hidden;
-        if (!(tool in sizes)) await setTool('pen');
+        if (!(tool in sizes)) {
+          // 筆可能在工具列設定中被隱藏，改用其他看得到的繪圖工具。
+          const drawingButton = toolButtons.find(button => button.dataset.ghostTool in sizes && !button.hidden);
+          if (!drawingButton) return;
+          await setTool(drawingButton.dataset.ghostTool);
+        }
         swatches.hidden = tool === 'eraser';
         sizeSlider.min = tool === 'eraser' ? 6 : 1;
         sizeSlider.max = tool === 'eraser' ? 60 : 50;
@@ -9656,6 +9679,28 @@
         await app.openSettings();
       }));
 
+      // 滑鼠、系統設定與返回白板固定顯示，避免無法離開透明模式。
+      const LOCKED_GHOST_IDS = ['mouse', 'settings', 'exit'];
+      const ghostToolbar = document.getElementById('ghostToolbar');
+      const settingButtons = Array.from(ghostToolbar.querySelectorAll('[data-ghost-setting]'));
+      const defaultGhostIds = settingButtons.map(button => button.dataset.ghostSetting);
+      const ghostToolbarHeight = () => settingButtons.filter(button => !button.hidden).length * 42 + 4;
+
+      applyGhostToolbarSettings = settings => {
+        const profile = normalizeToolbarProfile(settings || { order: [], hidden: [] }, defaultGhostIds);
+        profile.order.forEach(id => {
+          const button = settingButtons.find(item => item.dataset.ghostSetting === id);
+          button.hidden = profile.hidden.includes(id) && !LOCKED_GHOST_IDS.includes(id);
+          ghostToolbar.appendChild(button);
+        });
+        palette.hidden = true;
+        if (!document.body.classList.contains('ghost-mode')) return;
+        app.resizeGhost(ghostToolbarHeight()).catch(error => console.error('無法調整透明工具列大小。', error));
+        if (toolButtons.some(button => button.dataset.ghostTool === tool && button.hidden)) {
+          run(() => setTool('mouse'));
+        }
+      };
+
       app.onGhostLayout(layout => {
         [['left', 'x'], ['top', 'y'], ['width', 'width'], ['height', 'height']].forEach(([property, key]) => {
           dock.style[property] = layout ? `${layout[key]}px` : '';
@@ -9676,7 +9721,7 @@
         showTool('mouse');
         document.body.classList.add('ghost-mode');
         try {
-          if (!await app.enterGhost(document.body.classList.contains('toolbar-left'))) {
+          if (!await app.enterGhost(document.body.classList.contains('toolbar-left'), ghostToolbarHeight())) {
             throw new Error('此裝置不支援透明模式。');
           }
         } catch (error) {

@@ -18,7 +18,8 @@ contextBridge.exposeInMainWorld('whiteboardApp', {
   },
   minimizeToCorner: () => ipcRenderer.invoke('app:minimize-to-corner'),
   restoreCanvas: () => ipcRenderer.invoke('app:restore-canvas'),
-  enterGhost: onLeft => ipcRenderer.invoke('app:enter-ghost', onLeft),
+  enterGhost: (onLeft, toolbarHeight) => ipcRenderer.invoke('app:enter-ghost', onLeft, toolbarHeight),
+  resizeGhost: toolbarHeight => ipcRenderer.invoke('app:ghost-resize', toolbarHeight),
   setGhostDrawing: drawing => ipcRenderer.invoke('app:ghost-draw', drawing),
   openSettings: () => ipcRenderer.invoke('app:open-settings'),
   onGhostLayout: callback => {
