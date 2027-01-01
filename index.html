@@ -1278,7 +1278,7 @@
     body.pen-writing #mainToolbar * { pointer-events: none; }
 
     body.class-mode.class-minimal #mainToolbar > :not([data-toolbar-setting="pen"], [data-toolbar-setting="eraser"], [data-toolbar-setting="pageNavigation"], [data-toolbar-setting="classroom"]),
-    body.class-mode :is(.page-range-section, .page-delete) { display: none !important; }
+    body.class-mode .page-range-section { display: none !important; }
     /* 課堂模式中此按鈕是觸控裝置唯一的結束入口，即使在設定中隱藏也要顯示 */
     body.class-mode #mainToolbar > #classroomBtn { display: flex !important; }
     body.class-mode.class-minimal.has-class #mainToolbar > [data-toolbar-setting="picker"]:not([hidden]) { display: flex !important; }
@@ -1841,7 +1841,7 @@
         <p class="dialog-help">班級與學生請在「設定 → 挑人設定」建立。</p>
         <label><input type="checkbox" data-classroom-pref="minimalToolbar">只顯示筆、橡皮擦與換頁（已選班級時保留挑人）</label>
         <label><input type="checkbox" data-classroom-pref="startInClassMode">開啟白板時自動進入課堂模式</label>
-        <p class="dialog-help">課堂模式預設隱藏關閉、開檔、擷取、存檔、最小化與刪除頁面。按 Esc 或本按鈕即可結束。</p>
+        <p class="dialog-help">課堂模式預設隱藏關閉、開檔、擷取、存檔、最小化與刪除頁面按鈕；仍可在頁面管理中刪除單一頁面。按 Esc 或本按鈕即可結束。</p>
         <p class="dialog-help">桌面版可在「系統設定 → 工具列」分別設定課堂模式與透明模式工具列。</p>
         <p class="dialog-help">桌面版在課堂模式中可按工具列的滑鼠按鈕進入透明模式：畫面只留下淡淡的工具列。滑鼠鈕可直接操作電腦；筆、螢光筆可在桌面畫面上標註，切回滑鼠時筆跡會清除。選取工具可框選、移動、縮放、旋轉筆跡，並從藍色按鈕開啟物件選單。調色盤鈕可調整筆色與粗細（使用橡皮擦時調整橡皮擦大小）。</p>
       </section>
