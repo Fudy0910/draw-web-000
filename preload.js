@@ -9,7 +9,7 @@ contextBridge.exposeInMainWorld('whiteboardCapture', {
 contextBridge.exposeInMainWorld('whiteboardApp', {
   hideToTray: () => ipcRenderer.invoke('app:hide-to-tray'),
   confirmClose: () => ipcRenderer.invoke('app:confirm-close'),
-  confirmOpenFile: options => ipcRenderer.invoke('app:confirm-open-file', options),
+  confirmOpenFile: () => ipcRenderer.invoke('app:confirm-open-file'),
   notifyRendererReady: () => ipcRenderer.invoke('app:renderer-ready'),
   onOpenFiles: callback => {
     const listener = (_event, files) => callback(files);

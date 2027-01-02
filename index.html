@@ -2352,14 +2352,7 @@
     closeBtn.addEventListener('click', async () => {
       let shouldSave;
       try {
-        let choice;
-        if (window.whiteboardApp) {
-          choice = await window.whiteboardApp.confirmClose();
-        } else if (confirm('即將關閉白板，是否儲存？')) {
-          choice = 0;
-        } else {
-          choice = confirm('不儲存直接關閉白板？') ? 1 : 2;
-        }
+        const choice = await confirmCloseChoice();
         if (choice === 2) return;
         shouldSave = choice === 0;
       } catch (error) {
@@ -3280,9 +3273,11 @@
 
         parsedPages.forEach((p, pIdx) => {
           if (p.images && p.images.length > 0) {
+            const page = pages[pIdx];
             p.images.forEach(imgItem => {
               const img = getCachedImage(imgItem.src, () => {
-                if (pIdx === currentPageIndex) redraw();
+                // 併入既有白板後頁碼會改變，因此以頁面物件比對。
+                if (page === pages[currentPageIndex]) redraw();
               });
               pages[pIdx].images.push({
                 img: img, x: imgItem.x, y: imgItem.y, w: imgItem.w, h: imgItem.h,
@@ -3965,7 +3960,7 @@
       try {
         const pdfBytes = await window.whiteboardApp.convertOfficeToPdf(file.name, await file.arrayBuffer());
         const pdfName = file.name.replace(/\.[^.]+$/, '.pdf');
-        await importPdfFile(new File([pdfBytes], pdfName, { type: 'application/pdf' }));
+        return await importPdfFile(new File([pdfBytes], pdfName, { type: 'application/pdf' }));
       } catch (error) {
         console.error('文件轉換失敗。', error);
         alert(`無法開啟文件「${file.name}」：${error.message || '轉換失敗。'}`);
@@ -3986,7 +3981,7 @@
         const pdf = await pdfjsLib.getDocument({ data: arrayBuffer, isEvalSupported: false }).promise;
         const totalPages = pdf.numPages;
         const startPageIdx = currentPageIndex;
-        const isStartPageEmpty = pages[startPageIdx].paths.length === 0 && pages[startPageIdx].images.length === 0;
+        const isStartPageEmpty = isWhiteboardEmpty();
         const firstTargetIdx = isStartPageEmpty ? startPageIdx : (startPageIdx + 1);
 
         for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
@@ -4007,15 +4002,7 @@
 
           const targetPageIdx = firstTargetIdx + (pageNum - 1);
           if (!(pageNum === 1 && isStartPageEmpty)) {
-            pages.splice(targetPageIdx, 0, {
-              paths: [],
-              images: [],
-              undoStack: [],
-              redoStack: [],
-              viewScale: 1.0,
-              viewOffsetX: 0,
-              viewOffsetY: 0
-            });
+            pages.splice(targetPageIdx, 0, createEmptyPage());
           } else {
             pages[targetPageIdx].viewScale = 1.0;
             pages[targetPageIdx].viewOffsetX = 0;
@@ -4026,6 +4013,7 @@
         }
 
         switchPage(firstTargetIdx);
+        return true;
       } catch (err) {
         console.error("PDF 匯入失敗：", err);
         alert(`無法開啟 PDF 檔案「${file.name}」，請確認檔案未受密碼保護或未損毀。`);
@@ -4081,7 +4069,18 @@
           initCanvas();
           startSparkleAnimation();
         }
-        restoreProgressPayload(payload);
+        if (isWhiteboardEmpty()) {
+          restoreProgressPayload(payload);
+        } else {
+          syncPageViewState();
+          const existingPages = pages;
+          const insertAt = currentPageIndex + 1;
+          restoreProgressPayload(payload);
+          existingPages.splice(insertAt, 0, ...pages);
+          pages = existingPages;
+          switchPage(insertAt, false);
+        }
+        return true;
       } catch (error) {
         console.error('白板檔案載入失敗。', error);
         alert(`無法開啟白板檔案「${file.name}」：${error.message || '檔案格式錯誤。'}`);
@@ -4094,67 +4093,92 @@
       return pages.every(page => page.paths.length === 0 && page.images.length === 0 && page.texts.length === 0);
     }
 
-    async function confirmBeforeFileImport(incoming = false) {
-      if (incoming && isWhiteboardEmpty()) return true;
-      let response;
-      try {
-        response = window.whiteboardApp
-          ? await window.whiteboardApp.confirmOpenFile({ incoming })
-          : (confirm(incoming ? '即將開啟檔案，是否儲存現有檔案？' : '要先儲存目前白板嗎？') ? 0 : 1);
-      } catch (error) {
-        console.error('無法確認開啟檔案前的儲存選項。', error);
-        alert(error.message || '無法確認儲存選項。');
-        return false;
-      }
+    // 回傳 0（是）、1（否）或 2（取消）。
+    async function confirmCloseChoice() {
+      if (window.whiteboardApp) return window.whiteboardApp.confirmClose();
+      if (confirm('即將關閉白板，是否儲存？')) return 0;
+      return confirm('不儲存直接關閉白板？') ? 1 : 2;
+    }
 
-      if (response === 2) return false;
-      if (response === 1) return true;
+    // 繼續白板內容時保留現有頁面；否則依關閉白板流程清空。回傳 false 表示取消開啟。
+    async function confirmBeforeFileImport() {
       try {
-        return await saveDrawingFile();
+        const keep = window.whiteboardApp
+          ? await window.whiteboardApp.confirmOpenFile()
+          : (confirm('是否繼續白板內容？') ? 0 : 1);
+        if (keep === 0) return true;
+        if (keep === 2) return false;
+
+        const choice = await confirmCloseChoice();
+        if (choice === 2) return false;
+        if (choice === 0 && !(await saveDrawingFile())) return false;
+        resetWhiteboard();
+        return true;
       } catch (error) {
-        console.error('開啟檔案前無法儲存白板。', error);
-        alert(error.message || '開啟檔案前無法儲存白板。');
+        console.error('無法確認開啟檔案前的選項。', error);
+        alert(error.message || '無法確認開啟檔案前的選項。');
         return false;
       }
     }
 
     async function handleIncomingFiles(fileList, dropPos = null, centerOnPage = false, fromExternal = false) {
-      const files = Array.from(fileList || []);
-      if (files.length === 0) return;
-      if (!(await confirmBeforeFileImport(fromExternal))) return;
-
+      const allFiles = Array.from(fileList || []);
       const imageExtRegex = /\.(jpe?g|png|gif|webp|bmp|svg|ico|heic|heif|tiff?)$/i;
-      let imgOffset = 0;
-      let hasUnsupported = false;
+      const isWhiteboard = file => /\.dwb$/i.test(file.name) || file.type === 'application/vnd.fudy.whiteboard+json';
+      const isPdf = file => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+      const isImg = file => (file.type && file.type.startsWith('image/')) || imageExtRegex.test(file.name);
+      const files = allFiles.filter(file =>
+        isWhiteboard(file) || isPdf(file) || officeExtRegex.test(file.name) || isImg(file));
 
-      if (fromExternal && files.some(file => /\.(dwb|pdf)$/i.test(file.name) || officeExtRegex.test(file.name) ||
-          (file.type && file.type.startsWith('image/')) || imageExtRegex.test(file.name))) {
-        pages = [createEmptyPage()];
-        switchPage(0, false);
-      }
-
-      for (const file of files) {
-        const isWhiteboard = /\.dwb$/i.test(file.name) ||
-          file.type === 'application/vnd.fudy.whiteboard+json';
-        const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-        const isImg = (file.type && file.type.startsWith('image/')) || imageExtRegex.test(file.name);
-
-        if (isWhiteboard) {
-          await importWhiteboardFile(file);
-        } else if (isPdf) {
-          await importPdfFile(file);
-        } else if (officeExtRegex.test(file.name)) {
-          await importOfficeFile(file);
-        } else if (isImg) {
-          showLoadingToast(`正在載入圖片：${file.name}...`);
-          await importImageFile(file, dropPos, imgOffset++, centerOnPage);
-          hideLoadingToast();
-        } else {
-          hasUnsupported = true;
+      if (files.length > 0) {
+        commitInlineTextEditor();
+        if (!isWhiteboardEmpty()) {
+          if (!(await confirmBeforeFileImport())) return;
+          // 檔案會開在新頁面上，原本的放置座標改為畫面中央。
+          if (dropPos) dropPos = { x: canvas.parentElement.clientWidth / 2, y: canvas.parentElement.clientHeight / 2 };
+        } else if (fromExternal) {
+          pages = [createEmptyPage()];
+          switchPage(0, false);
         }
       }
 
-      if (hasUnsupported) {
+      const followingPage = pages[currentPageIndex + 1];
+      let shownPage = null;
+      let imagePage = null;
+      let imgOffset = 0;
+
+      for (const file of files) {
+        // 下一個檔案接在前一個檔案的最後一頁之後。
+        if (shownPage) {
+          const end = pages.indexOf(followingPage);
+          switchPage((end < 0 ? pages.length : end) - 1);
+        }
+
+        let imported;
+        if (isWhiteboard(file)) {
+          imported = await importWhiteboardFile(file);
+        } else if (isPdf(file)) {
+          imported = await importPdfFile(file);
+        } else if (officeExtRegex.test(file.name)) {
+          imported = await importOfficeFile(file);
+        } else {
+          // 連續的圖片放在同一頁。
+          if (pages[currentPageIndex] !== imagePage && !isWhiteboardEmpty()) {
+            pages.splice(currentPageIndex + 1, 0, createEmptyPage());
+            switchPage(currentPageIndex + 1);
+          }
+          imagePage = pages[currentPageIndex];
+          showLoadingToast(`正在載入圖片：${file.name}...`);
+          await importImageFile(file, dropPos, imgOffset++, centerOnPage);
+          hideLoadingToast();
+          imported = true;
+        }
+        if (imported && !shownPage) shownPage = pages[currentPageIndex];
+      }
+
+      if (shownPage) switchPage(pages.indexOf(shownPage));
+
+      if (files.length < allFiles.length) {
         alert("部分檔案格式不支援！請選擇 PDF、圖片檔（JPG、PNG、WEBP、GIF 等）或 OpenOffice 文件（ODP、ODT、PPT 等）。");
       }
     }
@@ -9076,7 +9100,7 @@
       window.whiteboardApp.onShowCanvas(showCanvasFromMini);
     }
 
-    // 最小化時拖放檔案到迷你面板：先還原成白板，再詢問是否儲存現有內容並開啟。
+    // 最小化時拖放檔案到迷你面板：先還原成白板，再詢問是否繼續白板內容並開啟。
     document.getElementById('miniControls').addEventListener('drop', async (e) => {
       e.preventDefault();
       const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);

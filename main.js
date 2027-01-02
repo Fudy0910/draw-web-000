@@ -213,7 +213,7 @@ function deliverPendingOpenFiles() {
   mainWindow.webContents.send('app:open-files', files);
 }
 
-// 從外部開啟白板支援的檔案時（包含迷你模式）直接在白板開啟，詢問是否儲存現有內容由白板頁面處理。
+// 從外部開啟白板支援的檔案時（包含迷你模式）直接在白板開啟，詢問是否繼續白板內容由白板頁面處理。
 async function openFilesFromPaths(filePaths) {
   const files = await readOpenableFiles(filePaths);
   if (files.length === 0) return;
@@ -1116,16 +1116,15 @@ ipcMain.handle('app:confirm-close', async event => {
   return response;
 });
 
-ipcMain.handle('app:confirm-open-file', async (event, options) => {
+ipcMain.handle('app:confirm-open-file', async event => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win || win.isDestroyed()) throw new Error('白板視窗已關閉。');
 
-  const incoming = !!(options && options.incoming);
   const { response } = await dialog.showMessageBox(win, {
     type: 'question',
-    title: '開啟檔案',
-    message: incoming ? '即將開啟檔案，是否儲存現有檔案？' : '要先儲存目前白板嗎？',
-    buttons: incoming ? ['是', '否', '取消'] : ['儲存並開啟', '不儲存直接開啟', '取消'],
+    title: 'IWB 3',
+    message: '是否繼續白板內容？',
+    buttons: ['是', '否', '取消'],
     defaultId: 0,
     cancelId: 2
   });
