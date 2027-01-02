@@ -769,10 +769,10 @@ function openSettingsWindow() {
   }
 
   const win = new BrowserWindow({
-    width: 560,
-    height: 760,
-    minWidth: 480,
-    minHeight: 520,
+    width: 900,
+    height: 900,
+    minWidth: 720,
+    minHeight: 600,
     title: 'IWB 3 - 系統設定',
     icon: path.join(__dirname, 'app-icon.png'),
     show: false,
@@ -1085,6 +1085,31 @@ ipcMain.handle('app:delete-page', (_event, pageIndex) => {
   }
   return requestPageRenderer('delete', { pageIndex });
 });
+ipcMain.handle('app:jump-page', (_event, pageIndex) => {
+  if (!Number.isInteger(pageIndex) || pageIndex < 0) throw new Error('無效的頁碼。');
+  return requestPageRenderer('jump', { pageIndex });
+});
+ipcMain.handle('app:duplicate-page', (_event, pageIndex) => {
+  if (!Number.isInteger(pageIndex) || pageIndex < 0) throw new Error('無效的頁碼。');
+  return requestPageRenderer('duplicate', { pageIndex });
+});
+ipcMain.handle('app:move-page', (_event, fromIndex, toIndex) => {
+  if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex) || fromIndex < 0 || toIndex < 0) {
+    throw new Error('無效的頁碼。');
+  }
+  return requestPageRenderer('move', { fromIndex, toIndex });
+});
+ipcMain.handle('app:delete-page-range', (_event, startIndex, endIndex) => {
+  if (!Number.isInteger(startIndex) || !Number.isInteger(endIndex) || startIndex < 0 || endIndex < startIndex) {
+    throw new Error('無效的頁面範圍。');
+  }
+  return requestPageRenderer('deleteRange', { startIndex, endIndex });
+});
+ipcMain.handle('app:export-page', (_event, pageIndex) => {
+  if (!Number.isInteger(pageIndex) || pageIndex < 0) throw new Error('無效的頁碼。');
+  return requestPageRenderer('export', { pageIndex });
+});
+ipcMain.handle('app:export-pages-pdf', () => requestPageRenderer('exportPdf'));
 
 ipcMain.on('app:page-request-response', (event, response) => {
   if (!mainWindow || event.sender !== mainWindow.webContents) return;

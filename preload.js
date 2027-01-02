@@ -76,6 +76,12 @@ contextBridge.exposeInMainWorld('whiteboardApp', {
   getPages: () => ipcRenderer.invoke('app:get-pages'),
   addPage: () => ipcRenderer.invoke('app:add-page'),
   deletePage: pageIndex => ipcRenderer.invoke('app:delete-page', pageIndex),
+  jumpPage: pageIndex => ipcRenderer.invoke('app:jump-page', pageIndex),
+  duplicatePage: pageIndex => ipcRenderer.invoke('app:duplicate-page', pageIndex),
+  movePage: (fromIndex, toIndex) => ipcRenderer.invoke('app:move-page', fromIndex, toIndex),
+  deletePageRange: (startIndex, endIndex) => ipcRenderer.invoke('app:delete-page-range', startIndex, endIndex),
+  exportPage: pageIndex => ipcRenderer.invoke('app:export-page', pageIndex),
+  exportPagesPdf: () => ipcRenderer.invoke('app:export-pages-pdf'),
   getPagePreview: pageIndex => ipcRenderer.invoke('app:get-page-preview', pageIndex),
   onMiniBackground: callback => {
     const listener = (_event, isDark) => callback(isDark);

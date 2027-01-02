@@ -13,7 +13,7 @@
       color: #f5f7f9;
       font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
     }
-    main { max-width: 720px; margin: 0 auto; }
+    main { width: min(100%, 1000px); margin: 0 auto; }
     header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
     h1 { margin: 0; font-size: 22px; }
     .header-actions { display: flex; gap: 8px; }
@@ -56,20 +56,57 @@
     .page-settings-toolbar p { margin: 0; }
     #pageAddBtn { flex-shrink: 0; background: #218838; }
     #pageAddBtn:hover { background: #28a745; }
-    #pageList { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-top: 14px; }
-    .page-card { min-width: 0; overflow: hidden; border: 1px solid #49515a; border-radius: 9px; background: #343b42; }
-    .page-card.current { border-color: #1684e8; box-shadow: 0 0 0 1px #1684e8; }
-    .page-thumbnail { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #fff; }
-    .page-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px; }
-    .page-card-label { font-size: 14px; font-weight: 600; }
-    .page-current-label { color: #72b7ff; font-size: 12px; }
-    .page-delete-btn { background: #b52e3a; }
-    .page-delete-btn:hover { background: #d43b48; }
+    .page-manager-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding: 14px;
+      border: 1px solid #49515a;
+      border-radius: 9px;
+      background: #343b42;
+    }
+    .page-manager-section h3 { margin: 0; font-size: 15px; }
+    .page-manager-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .page-manager-controls input {
+      width: 84px;
+      padding: 8px;
+      border: 1px solid #68737e;
+      border-radius: 6px;
+      background: #20252a;
+      color: #fff;
+      font-size: 15px;
+    }
+    .page-manager-controls .danger-action { background: #c93646; }
+    .page-manager-controls .danger-action:hover { background: #e44b5b; }
+    #pageList { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+    .page-card {
+      display: flex;
+      min-width: 0;
+      flex-direction: column;
+      gap: 6px;
+      padding: 6px;
+      overflow: hidden;
+      border: 2px solid #49515a;
+      border-radius: 9px;
+      background: #2b3137;
+    }
+    .page-card.current { border-color: #ffc107; }
+    .page-card.dragging { opacity: 0.45; }
+    .page-card.drop-target { border-color: #1684e8; border-style: dashed; }
+    .page-thumbnail-button { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; padding: 4px; background: transparent; }
+    .page-thumbnail-button:hover { background: transparent; }
+    .page-thumbnail { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #20252a; cursor: pointer; }
+    .page-card-label { width: 100%; font-size: 14px; font-weight: 600; text-align: center; }
+    .page-card-actions { display: flex; gap: 4px; }
+    .page-card-actions button { flex: 1; min-height: 36px; padding: 4px; }
+    .page-card-actions .page-drag-handle { cursor: grab; touch-action: none; }
+    .page-card-actions .page-delete:hover { background: #c93646; }
     #pageSettingsStatus { min-height: 20px; color: #cbd2d9; font-size: 13px; }
-    .appearance-card { display: grid; gap: 14px; max-width: 480px; padding: 16px; border: 1px solid #49515a; border-radius: 9px; background: #343b42; }
-    .appearance-control { display: grid; gap: 6px; font-size: 14px; }
-    .appearance-control select { width: 100%; padding: 9px; border: 1px solid #68737e; border-radius: 6px; background: #20252a; color: #fff; font: inherit; }
-    .appearance-preview { height: 130px; border: 1px solid #6b747c; border-radius: 7px; background-color: #fff; background-image: radial-gradient(#8b949b 1px, transparent 1px); background-size: 18px 18px; }
+    .appearance-card { display: grid; gap: 20px; padding: 24px; border: 1px solid #49515a; border-radius: 12px; background: #343b42; }
+    .appearance-control { display: grid; gap: 8px; font-size: 18px; }
+    .appearance-control select { width: 100%; padding: 14px; border: 1px solid #68737e; border-radius: 8px; background: #20252a; color: #fff; font: inherit; }
+    .appearance-preview { height: clamp(260px, 40vh, 480px); border: 1px solid #6b747c; border-radius: 9px; background-color: #fff; background-image: radial-gradient(#8b949b 1px, transparent 1px); background-size: 18px 18px; }
     .picker-settings-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid #49515a; border-radius: 9px; background: #343b42; }
     .picker-settings-toolbar { display: flex; align-items: center; gap: 8px; }
     .picker-settings-toolbar + .picker-settings-toolbar { padding-top: 12px; border-top: 1px solid #49515a; }
@@ -164,11 +201,37 @@
       <p id="settingsStatus" role="status" aria-live="polite"></p>
     </section>
     <section id="pagePanel" hidden>
-      <div class="page-settings-toolbar">
-        <p>管理白板頁面。刪除最後一頁時會建立一張空白頁。</p>
-        <button id="pageAddBtn" type="button">＋ 新增頁面</button>
-      </div>
-      <div id="pageList" aria-live="polite"></div>
+      <section class="page-manager-section">
+        <h3>快速跳頁</h3>
+        <div class="page-manager-controls">
+          <label for="jumpPageInput">前往第</label>
+          <input id="jumpPageInput" type="number" min="1" step="1" inputmode="numeric">
+          <span>頁</span>
+          <button id="jumpPageBtn" type="button">前往</button>
+        </div>
+      </section>
+      <section class="page-manager-section">
+        <h3>頁面縮圖</h3>
+        <p class="dialog-help">點縮圖切換頁面。拖曳 ⠿ 可排序。</p>
+        <div id="pageList" aria-live="polite"></div>
+        <div class="page-manager-controls">
+          <button id="pageAddBtn" type="button">＋ 新增頁面</button>
+          <button id="exportPdfBtn" type="button">匯出整份 PDF</button>
+        </div>
+        <p class="dialog-help">PDF 內容為每頁目前顯示的範圍。</p>
+      </section>
+      <section class="page-manager-section">
+        <h3>刪除頁面範圍</h3>
+        <div class="page-manager-controls">
+          <label for="deletePageStartInput">第</label>
+          <input id="deletePageStartInput" type="number" min="1" step="1" inputmode="numeric">
+          <span>至第</span>
+          <input id="deletePageEndInput" type="number" min="1" step="1" inputmode="numeric">
+          <span>頁</span>
+          <button id="deletePageRangeBtn" class="danger-action" type="button">刪除範圍</button>
+        </div>
+        <p class="dialog-help">包含起始與結束頁；刪除全部時會自動保留一張空白頁。</p>
+      </section>
       <p id="pageSettingsStatus" role="status" aria-live="polite"></p>
     </section>
     <section id="appearancePanel" hidden>
@@ -334,6 +397,12 @@
     const pageList = document.getElementById('pageList');
     const pageSettingsStatus = document.getElementById('pageSettingsStatus');
     const pageAddBtn = document.getElementById('pageAddBtn');
+    const jumpPageInput = document.getElementById('jumpPageInput');
+    const jumpPageBtn = document.getElementById('jumpPageBtn');
+    const deletePageStartInput = document.getElementById('deletePageStartInput');
+    const deletePageEndInput = document.getElementById('deletePageEndInput');
+    const deletePageRangeBtn = document.getElementById('deletePageRangeBtn');
+    const exportPdfBtn = document.getElementById('exportPdfBtn');
     const pagePreview = document.getElementById('pagePreview');
     const pagePreviewImage = document.getElementById('pagePreviewImage');
     const pagePreviewClose = document.getElementById('pagePreviewClose');
@@ -494,40 +563,97 @@
     function renderPages(overview) {
       pageOverview = overview;
       pageList.replaceChildren();
+      jumpPageInput.min = '1';
+      jumpPageInput.max = String(overview.pages.length);
+      jumpPageInput.value = String(overview.currentPageIndex + 1);
+      deletePageStartInput.min = '1';
+      deletePageStartInput.max = String(overview.pages.length);
+      deletePageStartInput.value = String(overview.currentPageIndex + 1);
+      deletePageEndInput.min = '1';
+      deletePageEndInput.max = String(overview.pages.length);
+      deletePageEndInput.value = String(overview.currentPageIndex + 1);
       overview.pages.forEach(page => {
         const card = document.createElement('article');
         card.className = `page-card${page.index === overview.currentPageIndex ? ' current' : ''}`;
+        card.dataset.index = String(page.index);
+        card.draggable = true;
 
+        const thumbnailButton = document.createElement('button');
+        thumbnailButton.type = 'button';
+        thumbnailButton.className = 'page-thumbnail-button';
+        thumbnailButton.setAttribute('aria-label', `前往第 ${page.number} 頁`);
         const thumbnail = document.createElement('img');
         thumbnail.className = 'page-thumbnail';
         thumbnail.src = page.thumbnail;
         thumbnail.alt = `第 ${page.number} 頁預覽`;
-        thumbnail.title = '雙擊以全螢幕檢視';
-        thumbnail.addEventListener('dblclick', () => openPagePreview(page));
-
-        const footer = document.createElement('div');
-        footer.className = 'page-card-footer';
-        const label = document.createElement('div');
+        const label = document.createElement('span');
         label.className = 'page-card-label';
         label.textContent = `第 ${page.number} 頁`;
-        if (page.index === overview.currentPageIndex) {
-          const current = document.createElement('div');
-          current.className = 'page-current-label';
-          current.textContent = '目前頁面';
-          label.appendChild(current);
-        }
+        thumbnailButton.append(thumbnail, label);
+        thumbnailButton.addEventListener('click', () => jumpToPage(page.index));
+
+        const actions = document.createElement('div');
+        actions.className = 'page-card-actions';
+
+        const dragHandle = document.createElement('button');
+        dragHandle.type = 'button';
+        dragHandle.className = 'page-drag-handle';
+        dragHandle.textContent = '⠿';
+        dragHandle.title = '拖曳排序';
+        dragHandle.setAttribute('aria-label', `拖曳第 ${page.number} 頁排序`);
+
+        const duplicateButton = document.createElement('button');
+        duplicateButton.type = 'button';
+        duplicateButton.textContent = '複製';
+        duplicateButton.addEventListener('click', () => duplicatePage(page.index));
+
+        const exportButton = document.createElement('button');
+        exportButton.type = 'button';
+        exportButton.textContent = '匯出';
+        exportButton.title = '匯出為 PNG 圖片';
+        exportButton.addEventListener('click', () => exportPage(page.index));
 
         const deleteButton = document.createElement('button');
         deleteButton.type = 'button';
-        deleteButton.className = 'page-delete-btn';
+        deleteButton.className = 'page-delete';
         deleteButton.textContent = '刪除';
         deleteButton.setAttribute('aria-label', `刪除第 ${page.number} 頁`);
         deleteButton.addEventListener('click', () => deletePage(page));
 
-        footer.append(label, deleteButton);
-        card.append(thumbnail, footer);
+        actions.append(dragHandle, duplicateButton, exportButton, deleteButton);
+        card.append(thumbnailButton, actions);
         pageList.appendChild(card);
       });
+    }
+
+    async function jumpToPage(pageIndex) {
+      try {
+        renderPages(await window.whiteboardApp.jumpPage(pageIndex));
+      } catch (error) {
+        pageSettingsStatus.textContent = `無法切換頁面：${error.message || '請稍後再試。'}`;
+      }
+    }
+
+    async function duplicatePage(pageIndex) {
+      pageSettingsStatus.textContent = '正在複製頁面…';
+      setPageActionsDisabled(true);
+      try {
+        renderPages(await window.whiteboardApp.duplicatePage(pageIndex));
+        pageSettingsStatus.textContent = '';
+      } catch (error) {
+        pageSettingsStatus.textContent = `無法複製頁面：${error.message || '請稍後再試。'}`;
+      } finally {
+        setPageActionsDisabled(false);
+      }
+    }
+
+    async function exportPage(pageIndex) {
+      try {
+        await window.whiteboardApp.exportPage(pageIndex);
+        pageSettingsStatus.textContent = '已匯出圖片。';
+      } catch (error) {
+        pageSettingsStatus.textContent = `無法匯出圖片：${error.message || '請稍後再試。'}`;
+      }
     }
 
     function renderAppearance() {
@@ -873,6 +999,91 @@
       } finally {
         setPageActionsDisabled(false);
       }
+    });
+
+    jumpPageBtn.addEventListener('click', () => {
+      const value = Number(jumpPageInput.value);
+      if (!Number.isInteger(value) || value < 1 || value > pageOverview.pages.length) {
+        pageSettingsStatus.textContent = `目標頁碼請輸入 1 到 ${pageOverview.pages.length} 之間的頁碼。`;
+        jumpPageInput.focus();
+        return;
+      }
+      jumpToPage(value - 1);
+    });
+    jumpPageInput.addEventListener('keydown', event => {
+      if (event.key === 'Enter') jumpPageBtn.click();
+    });
+
+    deletePageRangeBtn.addEventListener('click', async () => {
+      const start = Number(deletePageStartInput.value);
+      const end = Number(deletePageEndInput.value);
+      const pageCount = pageOverview?.pages.length || 0;
+      if (!Number.isInteger(start) || start < 1 || start > pageCount ||
+          !Number.isInteger(end) || end < 1 || end > pageCount) {
+        pageSettingsStatus.textContent = `頁碼請輸入 1 到 ${pageCount} 之間的頁碼。`;
+        return;
+      }
+      if (start > end) {
+        pageSettingsStatus.textContent = '起始頁碼不能大於結束頁碼。';
+        deletePageStartInput.focus();
+        return;
+      }
+      if (!confirm(`確定要刪除第 ${start} 至第 ${end} 頁嗎？此操作無法復原。`)) return;
+      pageSettingsStatus.textContent = '正在刪除頁面範圍…';
+      setPageActionsDisabled(true);
+      try {
+        renderPages(await window.whiteboardApp.deletePageRange(start - 1, end - 1));
+        pageSettingsStatus.textContent = '';
+      } catch (error) {
+        pageSettingsStatus.textContent = `無法刪除頁面：${error.message || '請稍後再試。'}`;
+      } finally {
+        setPageActionsDisabled(false);
+      }
+    });
+
+    exportPdfBtn.addEventListener('click', async () => {
+      exportPdfBtn.disabled = true;
+      pageSettingsStatus.textContent = '正在匯出 PDF…';
+      try {
+        await window.whiteboardApp.exportPagesPdf();
+        pageSettingsStatus.textContent = '已產生 PDF。';
+      } catch (error) {
+        pageSettingsStatus.textContent = `無法匯出 PDF：${error.message || '請稍後再試。'}`;
+      } finally {
+        exportPdfBtn.disabled = false;
+      }
+    });
+
+    pageList.addEventListener('dragstart', event => {
+      const card = event.target.closest('.page-card');
+      if (!card) return;
+      card.classList.add('dragging');
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', card.dataset.index);
+    });
+    pageList.addEventListener('dragover', event => {
+      const card = event.target.closest('.page-card');
+      if (!card) return;
+      event.preventDefault();
+      pageList.querySelectorAll('.drop-target').forEach(item => item.classList.remove('drop-target'));
+      if (!card.classList.contains('dragging')) card.classList.add('drop-target');
+    });
+    pageList.addEventListener('drop', async event => {
+      event.preventDefault();
+      const target = event.target.closest('.page-card');
+      const sourceIndex = Number(event.dataTransfer.getData('text/plain'));
+      if (!target || !Number.isInteger(sourceIndex)) return;
+      const targetIndex = Number(target.dataset.index);
+      pageList.querySelectorAll('.drop-target').forEach(item => item.classList.remove('drop-target'));
+      if (sourceIndex === targetIndex) return;
+      try {
+        renderPages(await window.whiteboardApp.movePage(sourceIndex, targetIndex));
+      } catch (error) {
+        pageSettingsStatus.textContent = `無法排序頁面：${error.message || '請稍後再試。'}`;
+      }
+    });
+    pageList.addEventListener('dragend', () => {
+      pageList.querySelectorAll('.dragging, .drop-target').forEach(item => item.classList.remove('dragging', 'drop-target'));
     });
 
     document.querySelectorAll('.settings-tab').forEach(tab => {

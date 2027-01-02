@@ -3779,6 +3779,53 @@
       return createPageOverview();
     }
 
+    function jumpPageFromSettings(pageIndex) {
+      if (!Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex >= pages.length) {
+        throw new Error('指定的頁面不存在。');
+      }
+      switchPage(pageIndex);
+      return createPageOverview();
+    }
+
+    function duplicatePageFromSettings(pageIndex) {
+      if (!Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex >= pages.length) {
+        throw new Error('指定的頁面不存在。');
+      }
+      duplicatePage(pageIndex);
+      return createPageOverview();
+    }
+
+    function movePageFromSettings(fromIndex, toIndex) {
+      if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex) ||
+          fromIndex < 0 || toIndex < 0 || fromIndex >= pages.length || toIndex >= pages.length) {
+        throw new Error('指定的頁面不存在。');
+      }
+      movePage(fromIndex, toIndex);
+      return createPageOverview();
+    }
+
+    function deletePageRangeFromSettings(startIndex, endIndex) {
+      if (!Number.isInteger(startIndex) || !Number.isInteger(endIndex) ||
+          startIndex < 0 || endIndex < startIndex || endIndex >= pages.length) {
+        throw new Error('指定的頁面範圍無效。');
+      }
+      removePageRange(startIndex, endIndex);
+      return createPageOverview();
+    }
+
+    async function exportPdfFromSettings() {
+      const format = [canvas.width, canvas.height];
+      const orientation = canvas.width > canvas.height ? 'landscape' : 'portrait';
+      const pdf = new window.jspdf.jsPDF({ orientation, unit: 'pt', format, compress: true });
+      for (let index = 0; index < pages.length; index++) {
+        if (index > 0) pdf.addPage(format, orientation);
+        pdf.addImage(createPageOverview(index).thumbnail, 'PNG', 0, 0, ...format, undefined, 'FAST');
+        await new Promise(resolve => setTimeout(resolve));
+      }
+      pdf.save('IWB 3.pdf');
+      return createPageOverview();
+    }
+
     if (window.whiteboardApp) {
       window.whiteboardApp.onPageRequest(async request => {
         try {
@@ -3791,6 +3838,19 @@
             result = await addPageFromSettings();
           } else if (request.action === 'delete') {
             result = await deletePageFromSettings(request.pageIndex);
+          } else if (request.action === 'jump') {
+            result = jumpPageFromSettings(request.pageIndex);
+          } else if (request.action === 'duplicate') {
+            result = duplicatePageFromSettings(request.pageIndex);
+          } else if (request.action === 'move') {
+            result = movePageFromSettings(request.fromIndex, request.toIndex);
+          } else if (request.action === 'deleteRange') {
+            result = deletePageRangeFromSettings(request.startIndex, request.endIndex);
+          } else if (request.action === 'export') {
+            exportPage(request.pageIndex);
+            result = createPageOverview();
+          } else if (request.action === 'exportPdf') {
+            result = await exportPdfFromSettings();
           } else {
             throw new Error('未知的頁面管理操作。');
           }
