@@ -13,7 +13,8 @@
   <link id="appleTouchIcon" rel="apple-touch-icon" href="">
   <link id="pwaManifest" rel="manifest" href="">
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="./vendor/pdfjs/pdf.min.js"></script>
+  <script defer src="./vendor/jspdf/jspdf.umd.min.js"></script>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
   <script defer src="./node_modules/katex/dist/katex.min.js"></script>
 
@@ -308,7 +309,7 @@
 
     .toolbar svg.icon { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     #mainToolbar > button > svg.icon, #mainToolbar > div > button > svg.icon { width: 27px; height: 27px; }
-    #mainToolbar :is(#prevPageBtn, #nextPageBtn, #deletePageBtn) { font-size: 20px; }
+    #mainToolbar :is(#prevPageBtn, #nextPageBtn) { font-size: 20px; }
 
     #pickerWidget {
       position: fixed;
@@ -1452,7 +1453,7 @@
       </svg>
     </button>
 
-    <button id="selectToolBtn" data-toolbar-setting="select">
+    <button id="selectToolBtn" data-toolbar-setting="select" title="選取" aria-label="選取">
       <svg class="icon" viewBox="0 0 24 24"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
     </button>
 
@@ -1581,20 +1582,20 @@
     </div>
 
     <div class="dropdown-container" id="zoomDropdown" data-toolbar-setting="zoom">
-      <button id="zoomMenuBtn">
+      <button id="zoomMenuBtn" title="縮放" aria-label="縮放">
         <svg class="icon" viewBox="0 0 24 24">
           <circle cx="11" cy="11" r="7"/>
           <line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
       </button>
       <div class="sub-menu" id="zoomSubMenu">
-        <button id="zoomInBtn" class="active">
+        <button id="zoomInBtn" class="active" title="放大" aria-label="放大">
           <svg class="icon" viewBox="0 0 24 24">
             <line x1="12" y1="5" x2="12" y2="19"/>
             <line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
         </button>
-        <button id="zoomOutBtn">
+        <button id="zoomOutBtn" title="縮小" aria-label="縮小">
           <svg class="icon" viewBox="0 0 24 24">
             <line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
@@ -1607,7 +1608,7 @@
             <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 3.14-2.5L7 15"/>
           </svg>
         </button>
-        <button id="zoomResetBtn">
+        <button id="zoomResetBtn" title="原始大小" aria-label="原始大小">
           <svg class="icon" viewBox="0 0 24 24">
             <text x="12" y="16" text-anchor="middle" fill="currentColor" stroke="none" font-size="11" font-weight="bold" font-family="sans-serif">1:1</text>
           </svg>
@@ -1615,25 +1616,25 @@
       </div>
     </div>
 
-    <button id="undoBtn" data-toolbar-setting="undo" disabled>
+    <button id="undoBtn" data-toolbar-setting="undo" title="復原" aria-label="復原" disabled>
       <svg class="icon" viewBox="0 0 24 24">
         <path d="M9 14L4 9l5-5"/>
         <path d="M20 20v-7a4 4 0 0 0-4-4H4"/>
       </svg>
     </button>
 
-    <button id="redoBtn" data-toolbar-setting="redo" disabled>
+    <button id="redoBtn" data-toolbar-setting="redo" title="重做" aria-label="重做" disabled>
       <svg class="icon" viewBox="0 0 24 24">
         <path d="M15 14l5-5-5-5"/>
         <path d="M4 20v-7a4 4 0 0 1 4-4h12"/>
       </svg>
     </button>
 
-    <button id="openFileBtn" data-toolbar-setting="openFile" class="info">
+    <button id="openFileBtn" data-toolbar-setting="openFile" class="info" title="開啟檔案" aria-label="開啟檔案">
       <svg class="icon" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
     </button>
 
-    <button id="screenshotBtn" data-toolbar-setting="screenshot" class="info">
+    <button id="screenshotBtn" data-toolbar-setting="screenshot" class="info" title="擷取畫面" aria-label="擷取畫面">
       <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
     </button>
 
@@ -1663,16 +1664,20 @@
       <button id="nextPageBtn" title="下一頁" aria-label="下一頁">▶</button>
     </div>
     
-    <button id="newPageBtn" data-toolbar-setting="newPage" class="info">
+    <button id="newPageBtn" data-toolbar-setting="newPage" class="info" title="新增頁面" aria-label="新增頁面">
       <svg class="icon" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
     </button>
 
-    <button id="deletePageBtn" data-toolbar-setting="deletePage" class="warning" title="刪除目前頁面" aria-label="刪除目前頁面">🗑️</button>
-
-    <button id="clearBtn" data-toolbar-setting="clear" class="danger">
-      <svg class="icon" viewBox="0 0 24 24">
+    <button id="deletePageBtn" data-toolbar-setting="deletePage" class="warning" title="刪除目前頁面" aria-label="刪除目前頁面">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
         <line x1="18" y1="6" x2="6" y2="18"/>
         <line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </button>
+
+    <button id="clearBtn" data-toolbar-setting="clear" class="danger" title="清除本頁" aria-label="清除本頁">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M21 3l-7.5 7.5M10 9l5 5M10 9c-2 2-4.5 3-7 3 1.5 4.5 5 8 9.5 9.5 0-2.5 1-5 2.5-7.5M6.5 15.5l3-1.5M9.5 18.5l2.5-3"/>
       </svg>
     </button>
 
@@ -1810,6 +1815,10 @@
         <h3>頁面縮圖</h3>
         <p class="dialog-help">點縮圖切換頁面。拖曳 ⠿ 可排序（滑鼠也可直接拖曳縮圖）。</p>
         <div id="pageGrid"></div>
+        <div class="page-manager-controls">
+          <button id="exportPdfBtn" type="button">匯出整份 PDF</button>
+        </div>
+        <p class="dialog-help">PDF 內容為每頁目前顯示的範圍。</p>
       </section>
       <section class="page-manager-section page-range-section">
         <h3>刪除頁面範圍</h3>
@@ -2041,7 +2050,7 @@
     })();
 
     if (window.pdfjsLib) {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      pdfjsLib.GlobalWorkerOptions.workerSrc = './vendor/pdfjs/pdf.worker.min.js';
     }
 
     const closeBtn = document.getElementById('closeBtn');
@@ -3468,6 +3477,29 @@
       link.remove();
     }
 
+    const exportPdfBtn = document.getElementById('exportPdfBtn');
+    exportPdfBtn.addEventListener('click', async () => {
+      exportPdfBtn.disabled = true;
+      try {
+        const format = [canvas.width, canvas.height];
+        const orientation = canvas.width > canvas.height ? 'landscape' : 'portrait';
+        const pdf = new window.jspdf.jsPDF({ orientation, unit: 'pt', format, compress: true });
+        for (let index = 0; index < pages.length; index++) {
+          pageManagerStatus.textContent = `正在匯出第 ${index + 1} / ${pages.length} 頁…`;
+          await new Promise(resolve => setTimeout(resolve));
+          if (index > 0) pdf.addPage(format, orientation);
+          pdf.addImage(createPageOverview(index).thumbnail, 'PNG', 0, 0, ...format, undefined, 'FAST');
+        }
+        pdf.save('IWB 3.pdf');
+        pageManagerStatus.textContent = `已產生 ${pages.length} 頁的 PDF。`;
+      } catch (error) {
+        console.error('無法匯出 PDF。', error);
+        pageManagerStatus.textContent = `無法匯出 PDF：${error.message || '未知錯誤。'}`;
+      } finally {
+        exportPdfBtn.disabled = false;
+      }
+    });
+
     pageGrid.addEventListener('click', event => {
       const button = event.target.closest('button[data-action]');
       if (!button || suppressPageGridClick) return;
@@ -3803,6 +3835,22 @@
       }
     });
 
+    // 簡報筆與鍵盤翻頁。
+    window.addEventListener('keydown', event => {
+      const button = { PageUp: prevPageBtn, ArrowLeft: prevPageBtn, PageDown: nextPageBtn, ArrowRight: nextPageBtn }[event.key];
+      if (!button || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+      // 焦點停在滑桿或勾選框時，簡報筆的 PageUp／PageDown 仍可翻頁。
+      const typingTarget = event.key.startsWith('Page')
+        ? 'textarea, select, input:not([type="range"], [type="checkbox"])'
+        : 'textarea, select, input';
+      if (document.activeElement && document.activeElement.matches(typingTarget)) return;
+      if (isDrawing || isPanning || interactionState || penPointerStreams.size > 0) return;
+      if (document.body.classList.contains('compact') || document.body.classList.contains('ghost-mode')) return;
+      if (snippingLayer.style.display === 'block' || document.querySelector('.app-dialog.show, #windowPicker.show')) return;
+      event.preventDefault();
+      button.click();
+    });
+
     let dragCounter = 0;
 
     function showLoadingToast(text) {
@@ -3928,13 +3976,14 @@
 
     async function importPdfFile(file) {
       if (!window.pdfjsLib) {
-        alert("PDF 解析模組尚未載入完成，請確認網路連線後再試一次。");
+        alert("PDF 解析模組載入失敗，請重新安裝 IWB 3。");
         return;
       }
       showLoadingToast(`正在解析 PDF：${file.name}...`);
       try {
         const arrayBuffer = await file.arrayBuffer();
-        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        // 停用 eval，避免惡意 PDF 透過字型執行程式碼（CVE-2024-4367）。
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer, isEvalSupported: false }).promise;
         const totalPages = pdf.numPages;
         const startPageIdx = currentPageIndex;
         const isStartPageEmpty = pages[startPageIdx].paths.length === 0 && pages[startPageIdx].images.length === 0;

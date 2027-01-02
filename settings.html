@@ -278,7 +278,8 @@
       classroom: '<path d="M2 9 12 4l10 5-10 5Z"/><path d="M6 11.5V17c3 2.5 9 2.5 12 0v-5.5M22 9v6"/>',
       pageNavigation: '<polyline points="9 6 3 12 9 18"/><polyline points="15 6 21 12 15 18"/>',
       newPage: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
-      clear: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+      deletePage: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+      clear: '<path d="M21 3l-7.5 7.5M10 9l5 5M10 9c-2 2-4.5 3-7 3 1.5 4.5 5 8 9.5 9.5 0-2.5 1-5 2.5-7.5M6.5 15.5l3-1.5M9.5 18.5l2.5-3"/>',
       save: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
       minimize: '<path d="M5 5h14v14H5z"/><path d="M8 8l8 8M10 16h6v-6"/>'
     };
@@ -447,11 +448,7 @@
         const icon = document.createElement('span');
         icon.className = 'settings-row-icon';
         icon.setAttribute('aria-hidden', 'true');
-        if (id === 'deletePage') {
-          icon.textContent = '🗑️';
-        } else {
-          icon.innerHTML = `<svg viewBox="0 0 24 24">${icons[id]}</svg>`;
-        }
+        icon.innerHTML = `<svg viewBox="0 0 24 24">${icons[id]}</svg>`;
         label.appendChild(icon);
 
         const moveUp = document.createElement('button');
